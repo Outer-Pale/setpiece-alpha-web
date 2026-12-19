@@ -23,7 +23,7 @@ The scratch project was in `.work/r2-scratch/` (not committed). It used the alph
 | C3 | `pnpm check` (`tsc --noEmit`) | exit 0 | acceptance 1: list, create and rename compile from the generated file only |
 | C4 | each `@ts-expect-error` in `src/negative.ts` removed in turn | `tsc` fails each time: TS2554 (unknown path), TS2353 (unknown body field), TS2345 (missing path parameter), TS2345 (plain string as ETag), TS18048 (`data` read before the error check) | the types are real, not `any`; `error` is typed as `Problem` from the `default` response |
 | C5 | `node src/headers-smoke.ts` (fake `fetch`) | `headers smoke: ok` | `Idempotency-Key`, `If-Match` and `x-setpiece-csrf` go out as given; the `ETag` is read back; a 412 Problem arrives typed with its status; Kong's plain-JSON 429 arrives with its status and no Problem |
-| C6 | `./a10-check.sh` (rename, regenerate, `tsc`) | five errors, then `OK: tsc failed after renaming name to title` | acceptance 2 (below) |
+| C6 | `./a10-check.sh` (rename, regenerate, `tsc`) | five call-site errors and one expected `TS2578`, then `OK: tsc failed after renaming name to title` | acceptance 2 (below) |
 | C7 | `pnpm check` again | exit 0 | the check left the real types alone |
 
 C6's output, which names every call site:
@@ -97,7 +97,7 @@ export async function renameExample(id: string, name: string, etag: Etag, idempo
 Two findings for later issues, from the route code:
 
 - **Share and unshare move the version** (`trx.change`, `example.ts:176`, `:207`). After its own share or unshare the client takes the new `ETag` from the answer; after someone else's, its next change gets 412.
-- **Unshare revokes before it reads `If-Match`** (`example.ts:203` then `:204`). A stale unshare therefore removes the viewer and then answers 412, and a missing `If-Match` removes the viewer and then answers 428. The design-checkpoint order (revoke before change) is deliberate, but T4-02's `unshare.failed` words "Access not removed. Nothing was changed." are wrong for a 412 on unshare. T3-08 and T4-02 should treat a 412 on unshare as "access may already be removed": refetch, then offer "Remove anyway". The wrapper always sends `If-Match`, so the 428 case does not arise from the alpha.
+- **Unshare checks `If-Match` before it revokes.** The route calls `access().revoke` (`example.ts:203`) before its own `ifMatch` (`:204`), but chassis-authz's `revoke` reads `If-Match` first (`@outer-pale/chassis-authz` `dist/revoke.js:120`), so a stale or missing `If-Match` gets 412 or 428 with no revoke sent. sample's tests pin it (`services/sample/test/share.test.ts`, `unshare-forged-if-match-412` and `unshare-missing-if-match-428`). T4-02's "Access not removed. Nothing was changed." is right for both.
 
 ## Sync and drift
 
@@ -133,4 +133,3 @@ For a chassis change after the alpha. The project review says yes to step 1 late
 - The wrapper shape: `Etag` from `readEtag`, `WithEtag<T>`, `toApiError` with the content-type rule, `newIdempotencyKey`, the CSRF default header.
 - A10: the rename rule and the "`tsc` must fail" assertion, as a `ci` step whose name starts `A10`.
 - `contracts:sync`, `contracts/SOURCE`, committed generated types and the "Contract is current" step.
-- The unshare finding above, passed on to T3-08 and T4-02.
