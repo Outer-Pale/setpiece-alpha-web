@@ -1,18 +1,15 @@
 name: agent-review
 
-# Merge gate: main requires this check (OP-454). It passes only while the PR carries the
-# label agent-review-clean, which a thread adds after an independent agent review of the
-# current head commit is clean. New commits remove the label, so the review is redone.
+# Merge gate: main requires this check (OP-454). It passes only when a maintainer's PR comment
+# has the line "agent-review: clean <head SHA>" for the exact commit this run checks, posted after
+# an independent agent review of that commit. pull_request_target runs main's copy of this file,
+# so a PR can't rewrite its own gate; the job checks out no PR code.
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  pull_request_target:
+    types: [opened, reopened, synchronize]
 
 permissions:
-  issues: write
   pull-requests: read
 
 jobs:
@@ -22,19 +19,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
-      ACTION: ${{ github.event.action }}
-      LABEL: agent-review-clean
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Require a clean agent review of the head commit
         run: |
-          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
-          if ! grep -qx "$LABEL" <<<"$labels"; then
-            echo "::error::No clean agent review yet. Review the head commit, then add the label $LABEL."
+          bodies=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR") | .body')
+          if grep -qxF "agent-review: clean $HEAD_SHA" <<<"$bodies"; then
+            echo "Agent review is clean for $HEAD_SHA."
+          else
+            echo "::error::No clean agent review of $HEAD_SHA. Review it, comment 'agent-review: clean $HEAD_SHA', then re-run this job."
             exit 1
           fi
-          if [ "$ACTION" = synchronize ]; then
-            gh api -X DELETE "repos/$REPO/issues/$PR/labels/$LABEL" >/dev/null
-            echo "::error::New commits since the agent review. Review the new head, then add the label $LABEL again."
-            exit 1
-          fi
-          echo "Agent review is clean for this head commit."
