@@ -34,8 +34,12 @@ export interface SessionStore<T> {
   get(id: string): Session<T> | undefined;
   /** Marks the session as used now. False when there is no such session. */
   touch(id: string): boolean;
+  /** Replaces the session's data (a refresh). False when there is no such session, so a late refresh can't revive one. */
+  update(id: string, data: T): boolean;
   /** False when there was no such session. */
   destroy(id: string): boolean;
+  /** Stops the sweep. The drain calls it. */
+  close(): void;
 }
 
 /** What logs carry in place of a session id: the first 12 hex characters of its SHA-256 (AN-03). */
@@ -43,14 +47,42 @@ export function idHash(id: string): string {
   return createHash("sha256").update(id).digest("hex").slice(0, 12);
 }
 
-/** Sessions in memory: one process, lost on restart (AN-03). */
+/** How often lapsed sessions are swept out of memory. */
+export const SWEEP_MS = 60_000;
+
+/**
+ * Sessions in memory: one process, lost on restart (AN-03). A session lapses once it is unused for idleMs or older
+ * than absoluteMs: get() then deletes it and answers undefined, and a sweep drops lapsed ones nobody asks for.
+ */
 export function memorySessionStore<T>(options: {
   logger: Pick<ChassisLogger, "info">;
+  idleMs: number;
+  absoluteMs: number;
   clock?: () => number;
 }): SessionStore<T> {
-  const { logger } = options;
+  const { logger, idleMs, absoluteMs } = options;
   const clock = options.clock ?? Date.now;
   const sessions = new Map<string, Session<T>>();
+  const lapsed = (s: Session<T>, now: number) => now - s.lastSeenAt > idleMs || now - s.createdAt > absoluteMs;
+  const drop = (id: string, event: string) => {
+    if (!sessions.delete(id)) return false;
+    logger.info({ event, session: idHash(id) }, event === "session.lapsed" ? "session lapsed" : "session destroyed");
+    return true;
+  };
+  const live = (id: string) => {
+    const session = sessions.get(id);
+    if (session === undefined) return undefined;
+    if (lapsed(session, clock())) {
+      drop(id, "session.lapsed");
+      return undefined;
+    }
+    return session;
+  };
+  const sweep = setInterval(() => {
+    const now = clock();
+    for (const [id, session] of sessions) if (lapsed(session, now)) drop(id, "session.lapsed");
+  }, SWEEP_MS);
+  sweep.unref();
   return {
     create(data) {
       const id = randomBytes(32).toString("base64url");
@@ -60,17 +92,20 @@ export function memorySessionStore<T>(options: {
       logger.info({ event: "session.created", session: idHash(id) }, "session created");
       return session;
     },
-    get: (id) => sessions.get(id),
+    get: live,
     touch(id) {
-      const session = sessions.get(id);
+      const session = live(id);
       if (session === undefined) return false;
       session.lastSeenAt = clock();
       return true;
     },
-    destroy(id) {
-      if (!sessions.delete(id)) return false;
-      logger.info({ event: "session.destroyed", session: idHash(id) }, "session destroyed");
+    update(id, data) {
+      const session = live(id);
+      if (session === undefined) return false;
+      session.data = data;
       return true;
     },
+    destroy: (id) => drop(id, "session.destroyed"),
+    close: () => clearInterval(sweep),
   };
 }

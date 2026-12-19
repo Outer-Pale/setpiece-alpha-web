@@ -14,7 +14,7 @@ test("touch keeps createdAt, ids stay unique, and an unknown (caller-supplied) i
   const lines: string[] = [];
   let now = 10;
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
-  const sessions = memorySessionStore<number>({ logger, clock: () => now });
+  const sessions = memorySessionStore<number>({ logger, clock: () => now, idleMs: 1_800_000, absoluteMs: 36_000_000 });
 
   const ids = new Set<string>();
   for (let i = 0; i < 500; i += 1) ids.add(sessions.create(i).id);

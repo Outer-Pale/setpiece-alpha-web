@@ -103,7 +103,11 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   installReporter(logger);
   const app = await buildApp(logger, sharedLifecycle);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
-  const sessions = memorySessionStore<SessionData>({ logger });
+  const sessions = memorySessionStore<SessionData>({
+    logger,
+    idleMs: settings.sessionIdleSeconds * 1000,
+    absoluteMs: settings.sessionMaxSeconds * 1000,
+  });
   const context: RouteContext = {
     logger,
     settings,
@@ -114,7 +118,10 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   registerRoutes(app, context);
   options.routes?.(app, context);
   await serveWeb(app, WEB_ROOT);
-  sharedLifecycle.registerDrainer(() => drain(app));
+  sharedLifecycle.registerDrainer(async () => {
+    await drain(app);
+    sessions.close();
+  });
   installDrain(logger, { lifecycle: sharedLifecycle });
   await app.listen({ port: settings.port, host: settings.host });
   sharedLifecycle.markReady();
