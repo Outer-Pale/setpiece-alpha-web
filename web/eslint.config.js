@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import { an11Rules } from "./eslint.an11.js";
 
 export default tseslint.config(
-  { ignores: ["dist/", "playwright-report/", "test-results/"] },
+  { ignores: ["dist/", "playwright-report/", "test-results/", "src/api/generated/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat["recommended-latest"],

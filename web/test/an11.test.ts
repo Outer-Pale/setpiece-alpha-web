@@ -25,3 +25,20 @@ test.each([
 test("the same call inside src/api is allowed", async () => {
   expect(await an11Errors('fetch("/x");', "src/api/client.ts")).toBe(0);
 });
+
+// OP-428: outside src/api only the index is public, so no screen reaches the client.
+test.each([
+  'import { api } from "@/api/client";',
+  'import { api } from "../api/client";',
+  'import { exampleQuery } from "@/api/hooks";',
+])("%s outside src/api is refused", async (code) => {
+  expect(await an11Errors(code, "src/routes/bad.tsx")).toBe(1);
+});
+
+test.each(['import { useExample } from "@/api";', 'import { createQueryClient } from "./api";'])(
+  "%s (the index) is allowed",
+  async (code) => {
+    const filePath = code.includes("./api") ? "src/main.tsx" : "src/routes/ok.tsx";
+    expect(await an11Errors(code, filePath)).toBe(0);
+  },
+);

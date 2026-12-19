@@ -43,6 +43,17 @@ jobs:
         run: pnpm -r check
       - name: Unit tests
         run: pnpm -r test
+      # OP-428: the vendored contract and its generated types match contracts/SOURCE.
+      - name: Contract is current
+        run: |
+          pnpm contracts:sync "$(cat contracts/SOURCE)"
+          pnpm --filter web gen
+          git diff --exit-code
+      - name: A10 a contract change breaks the web type-check
+        run: sh web/scripts/a10-check.sh
+      - name: AF-24 no tenant header in the API layer
+        run: |
+          if grep -rn 'x-tenant\|tenant_id' web/src/api; then exit 1; fi
       # OP-427: the shell under the strict CSP in both browsers (AN-04).
       - name: Install Playwright browsers
         run: pnpm --filter web exec playwright install --with-deps chromium firefox

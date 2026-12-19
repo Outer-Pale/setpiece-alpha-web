@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check": "tsc -p tsconfig.json && eslint .",
     "test": "vite build --logLevel warn && vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "gen": "openapi-typescript ../contracts/sample/openapi.yaml -o src/api/generated/sample.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "catalog:",
@@ -22,6 +23,7 @@
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "lucide-react": "catalog:",
+    "openapi-fetch": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwind-merge": "catalog:"
@@ -36,6 +38,7 @@
     "@vitejs/plugin-react": "catalog:",
     "eslint": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
+    "openapi-typescript": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",
