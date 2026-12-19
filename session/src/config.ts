@@ -12,3 +12,6 @@ export const Config = Type.Object({
 });
 
 export const CONFIG_FILE = new URL("../config/config.yaml", import.meta.url).pathname;
+
+/** The secret files the helper reads, each from /run/secrets/chassis/<name> (ADR 0013). Sign-in adds the client secret. */
+export const SECRETS: readonly string[] = [];

@@ -27,3 +27,27 @@ test("a request's log line is one JSON object with the fixed fields, and no cook
     expect(all).not.toContain(secret);
   }
 });
+
+test("a failing handler writes one exception record and answers 500 with no detail", async () => {
+  const lines: string[] = [];
+  const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
+  const app = buildApp(logger, createLifecycle());
+  app.get("/boom", async () => {
+    throw new Error("upstream said tok3n-value");
+  });
+
+  const res = await app.inject({ url: "/boom?code=c0de-value" });
+  await app.close();
+
+  expect(res.statusCode).toBe(500);
+  expect(res.headers["content-type"]).toContain("application/problem+json");
+  expect(res.json()).toEqual({ type: "about:blank", title: "Internal Server Error", status: 500, code: "internal" });
+  expect(res.body).not.toContain("tok3n-value");
+
+  const records = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+  const errors = records.filter((r) => r["level"] === "error");
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatchObject({ event: "session.request.failed", context_kind: "request" });
+  expect(errors[0]!["correlation_id"]).toEqual(expect.any(String));
+  expect(lines.join("")).not.toContain("c0de-value");
+});

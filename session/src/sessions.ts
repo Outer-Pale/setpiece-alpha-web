@@ -9,6 +9,9 @@ export interface Session<T> {
   lastSeenAt: number;
 }
 
+/** What the helper keeps per session. Sign-in (OP-430) and refresh (OP-436) add the token fields. */
+export type SessionData = Record<string, unknown>;
+
 export interface SessionStore<T> {
   /** A new session under a fresh 256-bit random id. */
   create(data: T): Session<T>;

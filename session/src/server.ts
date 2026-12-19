@@ -1,14 +1,19 @@
 import {
   createChassisLogger,
   installDrain,
+  installReporter,
   lifecycle as sharedLifecycle,
   loadConfigOrExit,
+  reportException,
   type ChassisLogger,
   type Lifecycle,
 } from "@outer-pale/chassis-core";
+import { STATUS_CODES } from "node:http";
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from "fastify";
-import { CONFIG_FILE, Config } from "./config.ts";
+import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { healthRoutes } from "./health.ts";
+import { registerRoutes, type RouteContext } from "./routes.ts";
+import { memorySessionStore, type SessionData } from "./sessions.ts";
 
 export const SERVICE_NAME = "web-session";
 
@@ -34,6 +39,19 @@ export function buildApp(logger: ChassisLogger, lifecycle: Lifecycle): FastifyIn
       "request completed",
     );
   });
+  // Fastify's error log is off with its request log, and its default reply carries the error's message.
+  // An unexpected failure gets one chassis exception record and a 500 with no detail (ADR 0017).
+  app.setErrorHandler(async (error, request, reply) => {
+    const code = (error as { statusCode?: unknown }).statusCode;
+    const status = typeof code === "number" && code >= 400 && code < 600 ? code : 500;
+    if (status >= 500) {
+      reportException(logger, error, { event: "session.request.failed", contextKind: "request", correlationId: request.id });
+    }
+    return reply
+      .code(status)
+      .type("application/problem+json")
+      .send({ type: "about:blank", title: STATUS_CODES[status] ?? "Error", status, code: status >= 500 ? "internal" : "bad-request" });
+  });
   healthRoutes(app, lifecycle);
   return app;
 }
@@ -54,16 +72,26 @@ async function drain(app: FastifyInstance): Promise<void> {
 
 export interface RunOptions {
   env: Readonly<Record<string, string | undefined>>;
-  /** Adds routes before the server listens. Tests use it for a slow route. */
-  routes?: (app: FastifyInstance) => void;
+  /** Adds routes after registerRoutes, before the server listens. Tests use it for a slow route. */
+  routes?: (app: FastifyInstance, context: RouteContext) => void;
 }
 
 /** Loads settings (or prints every error and exits 1), starts the server, and drains on SIGTERM within 20 s. */
 export async function run(options: RunOptions): Promise<FastifyInstance> {
-  const { settings } = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env });
-  const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel });
+  const config = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env, secrets: SECRETS });
+  const { settings } = config;
+  const secrets = Object.fromEntries(SECRETS.map((name) => [name, config.secret(name)]));
+  const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel, secrets });
+  installReporter(logger);
   const app = buildApp(logger, sharedLifecycle);
-  options.routes?.(app);
+  // The one session store of the process, shared by every route that signs in, refreshes or signs out.
+  const context: RouteContext = {
+    logger,
+    sessions: memorySessionStore<SessionData>({ logger }),
+    secret: (name) => config.secret(name),
+  };
+  registerRoutes(app, context);
+  options.routes?.(app, context);
   sharedLifecycle.registerDrainer(() => drain(app));
   installDrain(logger, { lifecycle: sharedLifecycle });
   await app.listen({ port: settings.port, host: settings.host });
