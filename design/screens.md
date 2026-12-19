@@ -118,7 +118,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Proposed by T3-05 (OP-434), because no other design file had words for these. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|
@@ -142,3 +142,16 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. Ha
 | action.to-list | Back to your examples |
 | details.code | Code: {code} |
 | details.instance | Reference: {instance} |
+| create.heading | Create an example |
+| rename.heading | Rename this example |
+| delete.heading | Delete this example? |
+| delete.body | "{name}" will be deleted, for you and anyone it is shared with. This can't be undone. |
+| field.name | Name |
+| field.name.required | Enter a name. |
+| field.name.too-long | Use {max} characters or fewer. |
+| action.create | Create |
+| action.rename | Rename |
+| action.save | Save |
+| action.delete | Delete |
+| action.cancel | Cancel |
+| action.busy | Saving |
