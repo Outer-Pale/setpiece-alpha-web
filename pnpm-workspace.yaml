@@ -5,6 +5,8 @@ packages:
 
 # The same intake settings as Outer-Pale/set-piece-project's pnpm-workspace.yaml.
 engineStrict: true
+# pnpm deploy (session/Dockerfile) needs injected workspace packages, as in set-piece-project.
+injectWorkspacePackages: true
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - "@outer-pale/*"
@@ -12,8 +14,10 @@ trustPolicy: no-downgrade
 trustPolicyExclude:
   - "@outer-pale/*"
 strictDepBuilds: true
-# Packages allowed to run an install script, each reviewed. None yet.
-allowBuilds: {}
+# Packages allowed to run an install script, each reviewed.
+# protobufjs (via chassis-core's OpenTelemetry): allowed as in set-piece-project.
+allowBuilds:
+  protobufjs: true
 
 # The chassis at the version set-piece-project main uses (contracts/SOURCE).
 catalog:
@@ -23,8 +27,15 @@ catalog:
   "@outer-pale/chassis-tsconfig": 0.12.1
   "@outer-pale/chassis-eslint-config": 0.12.1
   "@eslint/js": ^10.0.0
+  "@fastify/otel": 1.0.2
+  "@opentelemetry/api": ^1.10.0
+  "@opentelemetry/sdk-trace": 3.1.1
+  "@opentelemetry/context-async-hooks": 3.1.1
+  "@opentelemetry/core": 3.1.1
   "@types/node": ^26.0.0
   eslint: ^10.16.0
+  fastify: 5.12.10
+  typebox: ^1.4.7
   typescript: ^5.9.0
   typescript-eslint: ^8.0.0
   vitest: ^5.1.2
