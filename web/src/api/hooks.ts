@@ -1,0 +1,176 @@
+import { queryOptions, useMutation, useQuery, type QueryClient, type UseMutationOptions, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import { api, call } from "./client";
+import { readEtag, type Etag, type WithEtag } from "./etag";
+import type { paths } from "./generated/sample";
+import { startAction, type Action } from "./idempotency";
+import { ApiError } from "./problem";
+
+// Query and mutation hooks for sample's seven routes (AN-11: screens use only
+// these). The option factories are exported to src/api's tests; screens use the hooks.
+
+type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
+type Body<T> = T extends { requestBody: { content: { "application/json": infer B } } } ? B : never;
+
+export type ExampleSummary = Json<paths["/v1/examples"]["get"]["responses"][200]>[number];
+export type Example = Json<paths["/v1/examples/{id}"]["get"]["responses"][200]>;
+export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
+// A change carries the ETag of the read the person acted on (useExample's
+// `data.etag`), not whatever the cache holds when it is sent: a background
+// refetch must not turn a stale change into a silent overwrite (AF-20).
+type Versioned = { id: string; etag: Etag };
+export type RenameExampleInput = Versioned & Body<paths["/v1/examples/{id}"]["patch"]>;
+export type DeleteExampleInput = Versioned;
+export type ShareExampleInput = Versioned & Body<paths["/v1/examples/{id}/viewers"]["post"]>;
+export type UnshareExampleInput = Versioned & { user: string };
+
+export const exampleKeys = {
+  all: ["examples"] as const,
+  list: () => ["examples", "list"] as const,
+  detail: (id: string) => ["examples", "detail", id] as const,
+};
+
+export const examplesQuery = () =>
+  queryOptions({
+    queryKey: exampleKeys.list(),
+    queryFn: async ({ signal }) => (await call(() => api.GET("/v1/examples", { signal }), { signal })).data,
+  });
+
+/** The detail keeps the ETag of its read with the record (AF-20). */
+export const exampleQuery = (id: string) =>
+  queryOptions({
+    queryKey: exampleKeys.detail(id),
+    queryFn: async ({ signal }): Promise<WithEtag<Example>> => {
+      const { data, response } = await call(() => api.GET("/v1/examples/{id}", { params: { path: { id } }, signal }), { signal });
+      return { data, etag: readEtag(response) };
+    },
+  });
+
+type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
+
+/** After a 412 the cached detail is stale: refetch it for the conflict view. */
+function onConflict(queryClient: QueryClient, error: ApiError<unknown>, id: string) {
+  if (error.kind === "conflict") return queryClient.invalidateQueries({ queryKey: exampleKeys.detail(id) });
+}
+
+function afterChange(queryClient: QueryClient, id: string, result: WithEtag<Example> | null) {
+  if (result) queryClient.setQueryData(exampleQuery(id).queryKey, result);
+  else queryClient.removeQueries({ queryKey: exampleKeys.detail(id) });
+  // Every change moves the version, which the list shows too.
+  return queryClient.invalidateQueries({ queryKey: exampleKeys.all });
+}
+
+export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<CreateExampleInput, WithEtag<Example>> => ({
+  mutationFn: async ({ input, key }) => {
+    const { data, response } = await call(
+      () => api.POST("/v1/examples", { body: input, headers: { "idempotency-key": key } }),
+      { intended: input },
+    );
+    return { data, etag: readEtag(response) };
+  },
+  onSuccess: (result) => afterChange(queryClient, result.data.id, result),
+});
+
+export const renameExampleMutation = (queryClient: QueryClient): ChangeOptions<RenameExampleInput, WithEtag<Example>> => ({
+  mutationFn: async ({ input, key }) => {
+    const { id, etag, ...body } = input;
+    const { data, response } = await call(
+      () =>
+        api.PATCH("/v1/examples/{id}", {
+          params: { path: { id } },
+          body,
+          headers: { "if-match": etag, "idempotency-key": key },
+        }),
+      { intended: input },
+    );
+    return { data, etag: readEtag(response) };
+  },
+  onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+});
+
+export const deleteExampleMutation = (queryClient: QueryClient): ChangeOptions<DeleteExampleInput, void> => ({
+  mutationFn: async ({ input, key }) => {
+    const { etag } = input;
+    await call(
+      () =>
+        api.DELETE("/v1/examples/{id}", {
+          params: { path: { id: input.id } },
+          headers: { "if-match": etag, "idempotency-key": key },
+        }),
+      { intended: input },
+    );
+  },
+  onSuccess: (_result, { input }) => afterChange(queryClient, input.id, null),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+});
+
+export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<ShareExampleInput, WithEtag<Example>> => ({
+  mutationFn: async ({ input, key }) => {
+    const { id, etag, ...body } = input;
+    const { data, response } = await call(
+      () =>
+        api.POST("/v1/examples/{id}/viewers", {
+          params: { path: { id } },
+          body,
+          headers: { "if-match": etag, "idempotency-key": key },
+        }),
+      { intended: input },
+    );
+    return { data, etag: readEtag(response) };
+  },
+  onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+});
+
+export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<UnshareExampleInput, WithEtag<Example>> => ({
+  mutationFn: async ({ input, key }) => {
+    const { etag } = input;
+    const { data, response } = await call(
+      () =>
+        api.DELETE("/v1/examples/{id}/viewers/{user}", {
+          params: { path: { id: input.id, user: input.user } },
+          headers: { "if-match": etag, "idempotency-key": key },
+        }),
+      { intended: input },
+    );
+    return { data, etag: readEtag(response) };
+  },
+  onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+});
+
+/**
+ * A change as a user action: `mutate(input)` starts an action with a new key and
+ * is ignored while one is running (AF-25, A3); `retry()` repeats the last action
+ * with the same key and ETag, for a failure that is not a conflict (after a
+ * conflict the person decides again, which is a new action).
+ */
+function useAction<Input, Result>(options: ChangeOptions<Input, Result>) {
+  const mutation = useMutation(options);
+  const running = useRef(false);
+  const run = (action: Action<Input>) => {
+    if (running.current) return;
+    running.current = true;
+    mutation.mutate(action, { onSettled: () => (running.current = false) });
+  };
+  return {
+    data: mutation.data,
+    error: mutation.error,
+    status: mutation.status,
+    isPending: mutation.isPending,
+    reset: mutation.reset,
+    mutate: (input: Input) => run(startAction(input)),
+    retry: () => {
+      if (mutation.variables) run(mutation.variables);
+    },
+  };
+}
+
+export const useExamples = () => useQuery(examplesQuery());
+export const useExample = (id: string) => useQuery(exampleQuery(id));
+export const useCreateExample = () => useAction(createExampleMutation(useQueryClient()));
+export const useRenameExample = () => useAction(renameExampleMutation(useQueryClient()));
+export const useDeleteExample = () => useAction(deleteExampleMutation(useQueryClient()));
+export const useShareExample = () => useAction(shareExampleMutation(useQueryClient()));
+export const useUnshareExample = () => useAction(unshareExampleMutation(useQueryClient()));
