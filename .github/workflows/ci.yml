@@ -43,3 +43,8 @@ jobs:
         run: pnpm -r check
       - name: Unit tests
         run: pnpm -r test
+      # OP-427: the shell under the strict CSP in both browsers (AN-04).
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install --with-deps chromium firefox
+      - name: Web shell under the CSP (Chromium and Firefox)
+        run: pnpm --filter web test:browser
