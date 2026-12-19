@@ -1,0 +1,6 @@
+172.22.0.3 - - [19/Dec/2026:22:09:55 +0000] "GET /v1/examples HTTP/1.1" 200 2 "-" "-" kong_request_id: "85ecbf6a4fa46949b5490973c1996136"
+172.22.0.3 - - [19/Dec/2026:22:11:00 +0000] "POST /realms/setpiece/protocol/openid-connect/token HTTP/1.1" 200 3081 "-" "fastify-oauth2" kong_request_id: "c0b59a5a819bcb469c5b9b3233355533"
+172.22.0.3 - - [19/Dec/2026:22:11:00 +0000] "GET /v1/examples HTTP/1.1" 200 2 "-" "-" kong_request_id: "65b1c879705b385c921931226591e829"
+172.22.0.3 - - [19/Dec/2026:22:11:00 +0000] "GET /v1/examples HTTP/1.1" 200 2 "-" "-" kong_request_id: "8521f10b4d362162fad36479f48d5632"
+172.22.0.3 - - [19/Dec/2026:22:11:00 +0000] "GET /v1/examples HTTP/1.1" 200 2 "-" "-" kong_request_id: "4a318311274559321dad3e0e3690145b"
+172.22.0.3 - - [19/Dec/2026:22:11:00 +0000] "POST /realms/setpiece/protocol/openid-connect/logout HTTP/1.1" 204 0 "-" "-" kong_request_id: "740cec2df0f8b04a7166ac085d000b0a"

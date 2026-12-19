@@ -52,8 +52,9 @@ await app.register(oauth2, {
 });
 
 const claimsOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
-const unauthenticated = (reply) => reply.code(401).type('application/problem+json')
-  .send({ type: 'about:blank', title: 'Unauthorized', status: 401, code: 'unauthenticated' });
+const problem = (reply, status, title, code) => reply.code(status).type('application/problem+json')
+  .send({ type: 'about:blank', title, status, code });
+const unauthenticated = (reply) => problem(reply, 401, 'Unauthorized', 'unauthenticated');
 
 function sessionOf(request) {
   const id = request.cookies[COOKIE];
@@ -78,33 +79,45 @@ app.get('/auth/me', async (request, reply) => {
 
 async function freshAccessToken(id, s, log) {
   if (Date.now() < s.expiresAt - 5000) return s.tokens.access_token;
-  const { token } = await app.kc.getNewAccessTokenUsingRefreshToken(s.tokens, {});
-  s.tokens = token;
-  s.expiresAt = Date.now() + token.expires_in * 1000;
-  log.info({ session: hash(id) }, 'refreshed');
-  return token.access_token;
+  // One refresh per session at a time: concurrent calls share it, so a rotated refresh token is used once.
+  s.refreshing ??= app.kc.getNewAccessTokenUsingRefreshToken(s.tokens, {}).then((res) => {
+    s.tokens = res.token;
+    s.expiresAt = Date.now() + res.token.expires_in * 1000;
+    log.info({ session: hash(id) }, 'refreshed');
+  }).finally(() => { s.refreshing = undefined; });
+  await s.refreshing;
+  return s.tokens.access_token;
 }
 
-// AN-02 on state-changing calls: same Origin plus a custom header.
+// CSRF (AN-02, RFC 10017 6.1.3.3.2): every fetch endpoint needs the custom header; non-GET also needs our Origin.
+// Navigations (/auth/login, /auth/callback, /) can't carry a header and change nothing the attacker can use.
 app.addHook('onRequest', async (request, reply) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
-  if (!request.url.startsWith('/api/') && request.url !== '/auth/logout') return;
-  if (request.headers.origin !== HELPER_ORIGIN || request.headers['x-setpiece-csrf'] !== '1') {
-    return reply.code(403).send({ type: 'about:blank', title: 'Forbidden', status: 403, code: 'csrf' });
+  const path = request.url.split('?')[0];
+  if (!path.startsWith('/api/') && path !== '/auth/me' && path !== '/auth/logout') return;
+  const safe = ['GET', 'HEAD'].includes(request.method);
+  if (request.headers['x-setpiece-csrf'] !== '1' || (!safe && request.headers.origin !== HELPER_ORIGIN)) {
+    return problem(reply, 403, 'Forbidden', 'csrf');
   }
 });
 
 app.post('/auth/logout', async (request, reply) => {
   const [id, s] = sessionOf(request);
   reply.clearCookie(COOKIE, cookieOpts);
-  if (!s) return { logoutUrl: '/' };
-  sessions.delete(id);
-  // RP-initiated logout (OIDC RP-Initiated Logout 1.0): the browser goes to end_session with the id_token_hint.
-  const url = new URL(`${PUBLIC_URL}${OIDC}/logout`);
-  url.searchParams.set('id_token_hint', s.idToken);
-  url.searchParams.set('post_logout_redirect_uri', `${HELPER_ORIGIN}/`);
-  url.searchParams.set('client_id', CLIENT_ID);
-  return { logoutUrl: url.toString() };
+  if (s) {
+    sessions.delete(id);
+    // Back-channel logout: Keycloak ends the person's SSO session when the confidential client posts its
+    // refresh token to the end_session endpoint. No token goes through the browser, and it doesn't rely on a
+    // browser navigation completing.
+    const res = await undiciRequest(`${KONG_URL}${OIDC}/logout`, {
+      method: 'POST', dispatcher: kongAgent,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, refresh_token: s.tokens.refresh_token }).toString(),
+    });
+    await res.body.dump();
+    request.log.info({ session: hash(id), keycloak: res.statusCode }, 'signed out');
+    if (res.statusCode !== 204) return problem(reply, 502, 'Bad Gateway', 'logout-failed');
+  }
+  return reply.code(204).send();
 });
 
 // The forward: only the allow-listed headers Kong keeps, plus the person's token. No cookie goes upstream.
@@ -120,7 +133,7 @@ app.all('/api/*', async (request, reply) => {
     return unauthenticated(reply);
   }
   const path = request.url.slice('/api'.length);
-  if (!/^\/v1\/[A-Za-z0-9/_-]*(\?.*)?$/.test(path)) return reply.code(404).send(); // RFC 10017 6.1.3.6
+  if (!/^\/v1\/[A-Za-z0-9/_-]*(\?.*)?$/.test(path)) return problem(reply, 404, 'Not Found', 'not-found'); // RFC 10017 6.1.3.6
   const headers = { authorization: `Bearer ${token}` };
   for (const h of FORWARD) if (request.headers[h]) headers[h] = request.headers[h];
   const res = await undiciRequest(`${KONG_URL}${path}`, {

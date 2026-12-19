@@ -4,15 +4,15 @@ Spike for Linear OP-418 (T2-01), run 19 Dec 2026 in a cloud session against set-
 
 ## Result
 
-**Go. The session helper works as D1 describes; no fallback is needed, and the browser never holds a token.** A bare Fastify 5 helper running beside Kong signs test-dev in through Keycloak as a confidential client with code and PKCE. It gets 200 from `/api/v1/examples` through Kong with the person's token, refreshes after the 60 s access token expires, and signs out of both its own session and Keycloak's. The acceptance script passed 3 of 3 runs in a row.
+**Go. The session helper works as D1 describes; no fallback is needed, and the browser never holds a token.** A bare Fastify 5 helper running beside Kong signs test-dev in through Keycloak as a confidential client with code and PKCE. It gets 200 from `/api/v1/examples` through Kong with the person's token, refreshes after the 60 s access token expires, and signs out of both its own session and Keycloak's. The acceptance script passed 3 of 3 runs in a row. Earlier attempts that day failed while the script was being written (Keycloak's two-step login, then the review fixes below); the three runs quoted are of the final code.
 
 | Question | Call | In one line |
 |---|---|---|
-| R1.1 Library | **Go: `@fastify/oauth2` 8.3.3** | Code + PKCE S256 and refresh work. Logout is about 10 lines of our own, because the plugin has no `end_session`. `openid-client` is not needed. |
+| R1.1 Library | **Go: `@fastify/oauth2` 8.3.3** | Code + PKCE S256 and refresh work. Logout is about 15 lines of our own, because the plugin has no logout. `openid-client` is not needed. |
 | R1.2 Client | **Go: a new confidential client `setpiece-alpha-web`** | `setpiece-edge-claims` keeps `setpiece-edge` in `aud`, and edge-auth accepts its first and refreshed tokens. OP-415 should copy the diff below, with three changes. |
-| R1.3 Logout | **Go** | RP-initiated logout with `id_token_hint` and `post_logout_redirect_uri` ends the Keycloak session with no confirmation page. The next sign-in asks for the password. |
+| R1.3 Logout | **Go: back-channel** | The helper posts the refresh token to Keycloak's logout endpoint with its client credentials (204), which ends the Keycloak session. No token goes through the browser, and nothing depends on a browser navigation. The next sign-in asks for the password. |
 | R1.4 Placement | **Go: beside Kong, not behind it** | The helper runs in its own Compose project on external network `setpiece_edge`. It reaches the token endpoint, JWKS and API all through `https://kong:8443`. It needs no `idp` network. |
-| R1.5 RFC 10017 | **Go, with two changes to AN-01 and AN-02** | Use SameSite=Strict and the `__Host-Http-` cookie name. Require the custom header on every `/api` call, not only on state-changing ones. |
+| R1.5 RFC 10017 | **Go, with two changes to AN-01 and AN-02** | Use SameSite=Strict and the `__Host-Http-` cookie name. Require the custom header on every fetch to the helper (`/api/*`, `/auth/me`, `/auth/logout`), not only on state-changing ones. |
 
 **Two other changes for later issues:**
 
@@ -21,30 +21,31 @@ Spike for Linear OP-418 (T2-01), run 19 Dec 2026 in a cloud session against set-
 
 ## Acceptance checks
 
-`node r1-check.mjs` was run three times in a row, at 21:58, 21:59 and 22:00 UTC. Each run printed `R1 CHECK PASS` ([`results/r1-check-3-runs.log`](r1-spike/results/r1-check-3-runs.log)). Here is one run:
+`node r1-check.mjs` was run three times in a row, at 22:07, 22:08 and 22:09 UTC. Each run printed `R1 CHECK PASS` ([`results/r1-check-3-runs.log`](r1-spike/results/r1-check-3-runs.log)). Here is one run:
 
 ```
-[0.6s] signed in, back at the helper
-[0.6s] /auth/me 200: {"sub":"8baad7d9-…","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-…"]}}}
+[0.5s] signed in, back at the helper
+[0.5s] /auth/me 200: {"sub":"8baad7d9-…","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-…"]}}}
 [0.6s] /api/v1/examples 200 (first token)
 [0.6s] POST without the custom header: 403
+[0.6s] GET /api without the custom header: 403
 [0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
 [0.6s] waiting 65s past the access token's lifetime
-[65.8s] /api/v1/examples 200 after expiry; the helper refreshed
-[65.9s] signed out through end_session, back at the helper
-[65.9s] /auth/me 401
-[66.2s] Keycloak asks for the password again
+[65.8s] 3 concurrent /api/v1/examples 200 after expiry; the helper refreshed once
+[65.8s] signed out (204)
+[65.8s] /auth/me 401, and 401 with the old cookie replayed; A9 still holds
+[66.1s] Keycloak asks for the password again
 R1 CHECK PASS
 ```
 
 | Issue check | How the script checks it | Result |
 |---|---|---|
-| Sign in, 200, wait past expiry, 200, sign out, 401 from `/auth/me` | It signs in as test-dev. It waits 65 s against the client's 60 s access token, then confirms the helper logged `refreshed`. | Pass ×3 |
-| No token in `localStorage`, `sessionStorage`, `document.cookie` or page script (A9) | It looks for a JWT-shaped string or the words `access_token` and `refresh_token` in each of those places and in the page HTML. `document.cookie` must be empty. Every helper cookie must be HttpOnly and Secure and hold no JWT. The helper's log must hold no JWT either. | Pass ×3 |
+| Sign in, 200, wait past expiry, 200, sign out, 401 from `/auth/me` | It signs in as test-dev. It waits 65 s against the client's 60 s access token, sends three calls at once, and confirms all three get 200 and the helper logged exactly one `refreshed`. After sign-out it also replays the old session cookie from a fresh client and gets 401, so the server dropped the session (not just the browser's cookie). | Pass ×3 |
+| No token in `localStorage`, `sessionStorage`, `document.cookie` or page script (A9) | Before and after sign-out, it looks for a JWT-shaped string or the words `access_token`, `refresh_token` and `id_token` in each of those places, the page HTML and every response body the helper sent the browser. `document.cookie` must be empty. Every helper cookie must be HttpOnly and Secure and hold no JWT. The helper's log must hold no JWT either. The spike's page is a static stub, so this proves the helper's side; the real app's A9 test (OP-442) has to scan its own pages. | Pass ×3 |
 | After sign-out, Keycloak asks for the password again | Opening `/auth/login` lands on Keycloak's form. After the username, the password field appears; a live session would have sent the browser straight back. | Pass ×3 |
 | The note, with a go or change line for R1.1 to R1.5 and the browser contract | This file | Done |
 
-Kong's access log shows each forward arrive from the helper's address: `172.22.0.3 - - [19/Dec/2026:22:00:25 +0000] "GET /v1/examples HTTP/1.1" 200`.
+Kong's access log for run 3 ([`results/kong-access.log`](r1-spike/results/kong-access.log)) shows one refresh (`POST …/token 200`) serving the three concurrent `GET /v1/examples 200`, then the back-channel `POST …/logout 204`, all from the helper's address `172.22.0.3`.
 
 ## Findings by question
 
@@ -55,7 +56,8 @@ Kong's access log shows each forward arrive from the helper's address: `172.22.0
 What it doesn't do:
 
 - **Discovery is unusable here.** Kong doesn't route `/.well-known/openid-configuration` (it answers 404; see R1.4). The endpoints are set explicitly with `credentials.auth`, which puts `authorizeHost` (the browser's `PUBLIC_URL`) and `tokenHost` (Kong by name) on different hosts.
-- **There is no `end_session` support.** The helper builds the logout URL itself (`server.mjs`, `POST /auth/logout`).
+- **There is no logout support.** The helper calls Keycloak's logout endpoint itself (`server.mjs`, `POST /auth/logout`).
+- **Refresh isn't single-flight.** Concurrent calls after expiry would each refresh, and with refresh-token rotation that can drop a live session. The helper keeps one refresh promise per session; the check proves three concurrent calls cause one refresh.
 - **It doesn't validate the ID token.** The helper reads its claims without checking the signature. OIDC Core 3.1.3.7 item 6 allows this for an ID token received straight from the token endpoint over TLS, and that is the only way it arrives. JWKS is reachable through Kong if the real helper wants to check signatures anyway.
 - **TLS to Kong** goes through `credentials.http.agents.https`, an `https.Agent` with Kong's CA and `servername: 'localhost'`.
 
@@ -63,7 +65,7 @@ What it doesn't do:
 
 ### R1.2 The client
 
-A new client, not `setpiece-edge`. RFC 10017 6.1.3.1 says the BFF **MUST** be a confidential client, while `setpiece-edge` is public. The spike's change is [`r1-spike/realm-client.diff`](r1-spike/realm-client.diff): a copy of the edge client with `publicClient: false`, its own `client-id-claim`, ID-token mappers for `name`, `preferred_username` and `email`, a 60 s access token and `post.logout.redirect.uris`. Kong and edge-auth accepted its first and refreshed tokens on every run, so `setpiece-edge-claims` puts `setpiece-edge` in `aud` as intended.
+A new client, not `setpiece-edge`. RFC 10017 6.1.3.1 says the BFF **MUST** be a confidential client, while `setpiece-edge` is public. The spike's change, for OP-415 to copy, is [`r1-spike/realm-client.diff`](r1-spike/realm-client.diff): a copy of the edge client with `publicClient: false`, its own `client-id-claim`, ID-token mappers for `name`, `preferred_username` and `email`, a 60 s access token and `post.logout.redirect.uris`. Kong and edge-auth accepted its first and refreshed tokens on every run, so `setpiece-edge-claims` puts `setpiece-edge` in `aud` as intended.
 
 For OP-415, three changes from the spike's literal values:
 
@@ -75,9 +77,9 @@ For OP-415, three changes from the spike's literal values:
 
 ### R1.3 Logout
 
-`POST /auth/logout` deletes the helper's session, clears the cookie and returns `{ logoutUrl }`. That URL is `PUBLIC_URL/realms/setpiece/protocol/openid-connect/logout?id_token_hint=…&post_logout_redirect_uri=<helper>/&client_id=setpiece-alpha-web`. The browser navigates to it, Keycloak ends its session without a confirmation page (because of `id_token_hint`) and sends the browser back to `/`.
+`POST /auth/logout` deletes the helper's session, clears the cookie, and posts `client_id`, `client_secret` and the session's `refresh_token` to `https://kong:8443/realms/setpiece/protocol/openid-connect/logout`. Keycloak answers 204 and ends the person's SSO session. The helper answers the browser 204, and the app goes to `/`. The next sign-in asks for the password again, so the Keycloak session really ended.
 
-The `id_token_hint` passes through the browser's address bar for that one navigation. The ID token isn't an access token, so A9 holds, but it does show in Keycloak's URL. If that matters later, Keycloak also accepts `client_id` without the hint, at the cost of a confirmation page.
+The spike first tried RP-initiated logout through the browser (`end_session` with `id_token_hint` and `post_logout_redirect_uri`), which also passed. The agent review rejected it: the ID token travelled through page script, the address bar and history, and the Keycloak session survived if the browser never completed that navigation. The back channel avoids both. One cost: Keycloak's own SSO cookie in the browser is left pointing at a dead session, which is harmless because Keycloak checks the session on the next sign-in. Keep `post.logout.redirect.uris` on the client anyway, in case a later design wants the front-channel route.
 
 ### R1.4 Where the helper sits and how it reaches things
 
@@ -110,7 +112,7 @@ RFC 10017 (BCP 212, August 2026), section 6.1 "Backend for Frontend":
 | 6.1.3.2 | **SHOULD** be SameSite=Strict | AN-01 says Lax | Strict | **AN-01 to Strict** (see note) |
 | 6.1.3.2 | **SHOULD** be Path=/ with no Domain, and named with the `__Host-Http-` prefix | (none) | `__Host-Http-setpiece_session`, Path=/, no Domain | add to AN-01 |
 | 6.1.2.3 | Server-side sessions are recommended only at small scale; client-side cookies **SHOULD** be encrypted | AN-03 (in memory) | in-memory map | none: one process, alpha scale |
-| 6.1.3.3 | **MUST** defend against CSRF. With the custom-header method, **every** request must carry the header | AN-02: Origin + header on state-changing calls | Origin + `x-setpiece-csrf: 1` on non-GET `/api` and on logout | **AN-02: require the header on every `/api` request** |
+| 6.1.3.3 | **MUST** defend against CSRF. With the custom-header method, **every** request must carry the header | AN-02: Origin + header on state-changing calls | `x-setpiece-csrf: 1` on every fetch endpoint, plus Origin on non-GET | **AN-02: require the header on every fetch to the helper** |
 | 6.1.3.6 | **MUST** forward only to allow-listed hosts and paths | (none) | Kong only, paths `^/v1/[A-Za-z0-9/_-]*` | add to the contract (below) |
 | 6.1.2.2 | Session lifetime equal to the refresh token's; invalidate the session when a refresh fails | AF-02 | a failed refresh drops the session and answers 401 | none |
 
@@ -132,9 +134,9 @@ What OP-426, OP-430 and the web app build against. Every error is `application/p
 |---|---|---|
 | `GET /auth/login?returnTo=<path>` | navigation | 302 to Keycloak; sets `__Host-oauth2-redirect-state` and `__Host-oauth2-code-verifier` (HttpOnly, Secure, SameSite=Lax, Path=/). `returnTo` must be a same-origin path starting with a single `/`, otherwise it is ignored (AF-01). The spike didn't build `returnTo`. |
 | `GET /auth/callback` | navigation from Keycloak | 302 to `returnTo` or `/`; sets the session cookie, removes the two flow cookies. On failure, 302 to `/?signin=failed` (spike: a 500). |
-| `GET /auth/me` | `fetch` | 200 `{ sub, name, preferred_username, email, organization }` from the ID token, or 401 `unauthenticated`. Final shape of `organization` comes from OP-415's decision on the name. |
-| `POST /auth/logout` | `fetch`, `Origin` + `x-setpiece-csrf: 1` | 200 `{ logoutUrl }`; the app sets `location` to it; Keycloak returns the browser to `/`. Cookie cleared. 403 `csrf` without the header or with another Origin. |
-| `ANY /api/v1/*` | `fetch`, `x-setpiece-csrf: 1` on every call; `Origin` checked on non-GET | Kong's status and body as they are, with `content-type`, `etag`, `location`, `retry-after` and `www-authenticate`. 401 `unauthenticated` when there's no session or refresh fails (the cookie is cleared). 403 `csrf`. 404 for a path outside `^/v1/[A-Za-z0-9/_-]*`. |
+| `GET /auth/me` | `fetch`, `x-setpiece-csrf: 1` | 200 `{ sub, name, preferred_username, email, organization }` from the ID token, or 401 `unauthenticated`, or 403 `csrf`. Final shape of `organization` comes from OP-415's decision on the name. |
+| `POST /auth/logout` | `fetch`, `Origin` + `x-setpiece-csrf: 1` | 204; the helper has ended its session and Keycloak's on the back channel; the app goes to `/`. Cookie cleared. 502 `logout-failed` if Keycloak refuses; 403 `csrf`. |
+| `ANY /api/v1/*` | `fetch`, `x-setpiece-csrf: 1` on every call; `Origin` checked on non-GET; refresh is single-flight per session | Kong's status and body as they are, with `content-type`, `etag`, `location`, `retry-after` and `www-authenticate`. 401 `unauthenticated` when there's no session or refresh fails (the cookie is cleared). 403 `csrf`. 404 for a path outside `^/v1/[A-Za-z0-9/_-]*`. |
 
 **Session cookie:** `__Host-Http-setpiece_session`, an opaque 256-bit random id. HttpOnly; Secure; SameSite=Strict; Path=/; no Domain; no Max-Age. Tokens live only in the helper's memory, keyed by that id. Logs carry the first 12 hex characters of the id's SHA-256, never the id or a token.
 
@@ -146,7 +148,7 @@ What OP-426, OP-430 and the web app build against. Every error is `application/p
 | `KONG_URL` | `https://kong:8443` | on `setpiece_edge` |
 | `KONG_SERVERNAME` | `localhost` | drop after OP-422 |
 | Kong CA | `/run/secrets/kong_tls.crt` | set-piece-project `secrets/kong_tls.crt` |
-| `HELPER_ORIGIN` | `http://localhost:3000` (use `:4000`) | the redirect URI, the post-logout URI and the Origin check |
+| `HELPER_ORIGIN` | `http://localhost:3000` (use `:4000`) | the redirect URI and the Origin check |
 | `CLIENT_ID` | `setpiece-alpha-web` | |
 | Client secret | `/run/secrets/client_secret` | from `scripts/secrets-init` (OP-415) |
 | OIDC paths | `/realms/setpiece/protocol/openid-connect/{auth,token,logout,certs}` | explicit; there's no discovery through Kong |
