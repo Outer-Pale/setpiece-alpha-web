@@ -17,7 +17,16 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    environment:
+      # The browser's Keycloak origin, as scripts/alpha-up sets it for the platform (the issuer's origin).
+      PUBLIC_URL: ${PUBLIC_URL:-https://localhost:8443}
+    volumes:
+      # Organisation alias to name for /auth/me (OP-415, OP-430).
+      - ${SETPIECE_DIR:?run scripts/alpha-up}/deploy/tenants.yaml:/config/tenants.yaml:ro
     secrets:
+      # The helper's client secret in the test realm (OP-415); secrets-init writes it.
+      - source: keycloak_alpha_web_secret
+        target: /run/secrets/chassis/keycloak_alpha_web_secret
       # Kong's certificate, the CA for the helper's calls to https://kong:8443 (R1, "TLS").
       - source: kong_tls.crt
         target: /run/secrets/chassis/kong_tls.crt
@@ -31,3 +40,5 @@ secrets:
     file: ${HOME}/.config/setpiece/packages-token
   kong_tls.crt:
     file: ${SETPIECE_DIR:?run scripts/alpha-up}/secrets/kong_tls.crt
+  keycloak_alpha_web_secret:
+    file: ${SETPIECE_DIR:?run scripts/alpha-up}/secrets/keycloak_alpha_web_secret

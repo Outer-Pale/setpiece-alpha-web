@@ -313,6 +313,9 @@ catalogs:
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
+    yaml:
+      specifier: ^2.9.0
+      version: 2.9.1
 
 importers:
 
@@ -359,6 +362,9 @@ importers:
       typebox:
         specifier: 'catalog:'
         version: 1.4.9
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@opentelemetry/context-async-hooks':
         specifier: 'catalog:'

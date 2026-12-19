@@ -87,11 +87,15 @@ export interface RunOptions {
   env: Readonly<Record<string, string | undefined>>;
   /** Adds routes after registerRoutes, before the server listens. Tests use it for a slow route. */
   routes?: (app: FastifyInstance, context: RouteContext) => void;
+  /** Where the secret files are; /run/secrets/chassis when left out. Tests pass a temporary directory. */
+  secretsRoot?: string;
 }
 
 /** Loads settings (or prints every error and exits 1), starts the server, and drains on SIGTERM within 20 s. */
 export async function run(options: RunOptions): Promise<FastifyInstance> {
-  const config = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env, secrets: SECRETS });
+  const config = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env, secrets: SECRETS,
+    ...(options.secretsRoot === undefined ? {} : { secretsRoot: options.secretsRoot }),
+  });
   const { settings } = config;
   const secrets = Object.fromEntries(SECRETS.map((name) => [name, config.secret(name)]));
   const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel, secrets });
@@ -100,6 +104,7 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
   const context: RouteContext = {
     logger,
+    settings,
     sessions: memorySessionStore<SessionData>({ logger }),
     secret: (name) => config.secret(name),
   };

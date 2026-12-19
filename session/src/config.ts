@@ -1,4 +1,4 @@
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 
 /** The helper's settings. The chassis loader fills defaults, applies environment overrides and lists every error. */
 export const Config = Type.Object({
@@ -9,9 +9,24 @@ export const Config = Type.Object({
     ["fatal", "error", "warn", "info", "debug", "trace"].map((l) => Type.Literal(l)),
     { default: "info" },
   ),
+  /** The browser's Keycloak origin, through Kong's published port; also the origin of every token's `iss` (R1.4). */
+  publicUrl: Type.String({ minLength: 1, default: "https://localhost:8443" }),
+  /** Kong by name on the edge network: the helper's own calls (token endpoint, API) go here (R1.4). */
+  kongUrl: Type.String({ minLength: 1, default: "https://kong:8443" }),
+  /** The helper's own origin, as the browser sees it: the redirect URI's origin (OP-415's ALPHA_WEB_ORIGIN). */
+  origin: Type.String({ minLength: 1, default: "http://localhost:4000" }),
+  /** The helper's confidential client in the test realm (OP-415). */
+  clientId: Type.String({ minLength: 1, default: "setpiece-alpha-web" }),
+  /** set-piece-project's deploy/tenants.yaml: maps the organisation claim's alias to its name (AF-04, OP-415). */
+  tenantsFile: Type.String({ minLength: 1, default: "/config/tenants.yaml" }),
 });
+
+export type Settings = Static<typeof Config>;
 
 export const CONFIG_FILE = new URL("../config/config.yaml", import.meta.url).pathname;
 
-/** The secret files the helper reads, each from /run/secrets/chassis/<name> (ADR 0013). Sign-in adds the client secret. */
-export const SECRETS: readonly string[] = [];
+/**
+ * The secret files the helper reads, each from /run/secrets/chassis/<name> (ADR 0013): the client secret
+ * (set-piece-project's secrets-init writes it, OP-415) and Kong's certificate, the CA for calls to Kong.
+ */
+export const SECRETS: readonly string[] = ["keycloak_alpha_web_secret", "kong_tls.crt"];

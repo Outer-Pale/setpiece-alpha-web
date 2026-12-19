@@ -1,5 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -41,4 +44,16 @@ export async function waitReady(port: number, timeoutMs = 10_000): Promise<void>
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`not ready on ${port} within ${timeoutMs} ms`);
+}
+
+/**
+ * What the helper needs on disk to start: its secret files and a tenants.yaml, in a temporary directory.
+ * test/fixtures/slow-server.ts reads TEST_SECRETS_ROOT; TENANTS_FILE overrides the tenantsFile setting.
+ */
+export function startFiles(): Record<string, string> {
+  const dir = mkdtempSync(join(tmpdir(), "web-session-"));
+  writeFileSync(join(dir, "keycloak_alpha_web_secret"), "test-client-secret");
+  writeFileSync(join(dir, "kong_tls.crt"), "not a certificate: tests use http");
+  writeFileSync(join(dir, "tenants.yaml"), "tenants:\n  - alias: dev\n    name: Development\n");
+  return { TEST_SECRETS_ROOT: dir, TENANTS_FILE: join(dir, "tenants.yaml") };
 }

@@ -1,17 +1,18 @@
 import { spawn } from "node:child_process";
 import { expect, test } from "vitest";
-import { freePort, ROOT, waitReady } from "./process.ts";
+import { freePort, ROOT, startFiles, waitReady } from "./process.ts";
 
-// The image's start command (--import telemetry.ts main.ts) with a Collector address that refuses
-// connections: the helper still becomes ready, and SIGTERM still exits 0 inside the 20 s drain.
+// The image's start command (--import telemetry.ts, then the helper's run(); the fixture is run() with its secret
+// files in a temporary directory) with a Collector address that refuses connections: the helper still becomes ready, and SIGTERM still exits 0 inside the 20 s drain.
 test("with OTLP configured but the Collector down, the helper starts, and drains to exit 0", async () => {
   const port = await freePort();
-  const child = spawn(process.execPath, ["--import", "./src/telemetry.ts", "src/main.ts"], {
+  const child = spawn(process.execPath, ["--import", "./src/telemetry.ts", "test/fixtures/slow-server.ts"], {
     cwd: ROOT,
     env: {
       ...process.env,
       PORT: String(port),
       HOST: "127.0.0.1",
+      ...startFiles(),
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:9",
       OTEL_SERVICE_NAME: "web-session",
     },
