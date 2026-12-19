@@ -58,9 +58,12 @@ export function NameForm<Input>({
           aria-invalid={fieldError ? true : undefined}
           aria-describedby={fieldError ? "example-name-error" : undefined}
           {...form.register("name", {
-            minLength: { value: NAME_MIN, message: words["field.name.required"] },
-            required: words["field.name.required"],
-            maxLength: { value: NAME_MAX, message: fill(words["field.name.too-long"], { max: NAME_MAX }) },
+            // JSON Schema counts code points, not UTF-16 units as maxLength would.
+            validate: (name) => {
+              const length = [...name].length;
+              if (length < NAME_MIN) return words["field.name.required"];
+              if (length > NAME_MAX) return fill(words["field.name.too-long"], { max: NAME_MAX });
+            },
           })}
         />
         {fieldError && (

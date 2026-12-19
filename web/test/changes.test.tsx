@@ -182,6 +182,11 @@ test("create: a 422 is the app's bug: the report row, no Try again", async () =>
   expect(await screen.findByText(catalogue["idempotency-key-reused"]!.body)).toBeTruthy();
   expect(screen.queryByRole("button", { name: words["action.retry"] })).toBeNull();
   expect(requests).toHaveLength(1);
+  answers.push(json(201, { id: ID, name: "a", version: 1 }, { etag: '"1"' }));
+  submitCreate();
+  await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+  const [first, again] = keys("POST");
+  expect(again).not.toBe(first); // a bug is not retried with its key
 });
 
 async function openDetail() {

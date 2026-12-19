@@ -150,8 +150,8 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * A change as a user action: `mutate(input)` starts an action with a new key and
  * is ignored while one is running (AF-25, A3); `retry()` repeats the last action
  * with the same key and ETag, for a failure that is not a conflict (after a
- * conflict the person decides again, which is a new action). After a failure,
- * `mutate` with the same input is that retry too, so pressing Save again on
+ * conflict the person decides again, which is a new action). After any other
+ * failure, `mutate` with the same input is that retry too, so pressing Save again on
  * an unchanged form cannot make a second change (AF-21, A3). `onSuccess` runs
  * after the cache is updated, while the screen is still mounted.
  */
@@ -163,7 +163,9 @@ function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSucce
     running.current = true;
     mutation.mutate(action, { onSettled: () => (running.current = false), onSuccess: (result) => onSuccess?.(result) });
   };
-  const failed = mutation.isError ? mutation.variables : undefined;
+  // A conflict or a bug is not retried: the person (or the app) decides again.
+  const retriable = mutation.error && mutation.error.kind !== "conflict" && mutation.error.kind !== "bug";
+  const failed = retriable ? mutation.variables : undefined;
   return {
     data: mutation.data,
     error: mutation.error,
