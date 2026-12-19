@@ -50,7 +50,9 @@ jobs:
           pnpm --filter web gen
           git diff --exit-code
       - name: A10 a contract change breaks the web type-check
-        run: sh web/scripts/a10-check.sh
+        run: |
+          sh web/scripts/a10-check.sh
+          git diff --exit-code
       - name: AF-24 no tenant header in the API layer
         run: |
           if grep -rn 'x-tenant\|tenant_id' web/src/api; then exit 1; fi

@@ -1,6 +1,7 @@
 import { MutationObserver, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as hooks from "../src/api/hooks";
+import type { Etag } from "../src/api/etag";
 import { startAction, type Action } from "../src/api/idempotency";
 import { ApiError } from "../src/api/problem";
 import { createQueryClient, shouldRetry } from "../src/api/retry";
@@ -51,6 +52,9 @@ async function readDetail(etag = '"v1"') {
   requests = [];
 }
 
+// The ETag of the read the person acted on, as useExample hands it over.
+const v1 = '"v1"' as Etag;
+
 function run<I, R>(options: UseMutationOptions<R, ApiError<I>, Action<I>>, input: I) {
   return new MutationObserver(queryClient, options).mutate(startAction(input));
 }
@@ -73,10 +77,10 @@ test("the detail keeps the ETag of its read", async () => {
 });
 
 test.each([
-  ["PATCH", () => run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Second" }), `/api/v1/examples/${ID}`],
-  ["DELETE", () => run(hooks.deleteExampleMutation(queryClient), { id: ID }), `/api/v1/examples/${ID}`],
-  ["share", () => run(hooks.shareExampleMutation(queryClient), { id: ID, user: USER }), `/api/v1/examples/${ID}/viewers`],
-  ["unshare", () => run(hooks.unshareExampleMutation(queryClient), { id: ID, user: USER }), `/api/v1/examples/${ID}/viewers/${USER}`],
+  ["PATCH", () => run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Second", etag: v1 }), `/api/v1/examples/${ID}`],
+  ["DELETE", () => run(hooks.deleteExampleMutation(queryClient), { id: ID, etag: v1 }), `/api/v1/examples/${ID}`],
+  ["share", () => run(hooks.shareExampleMutation(queryClient), { id: ID, user: USER, etag: v1 }), `/api/v1/examples/${ID}/viewers`],
+  ["unshare", () => run(hooks.unshareExampleMutation(queryClient), { id: ID, user: USER, etag: v1 }), `/api/v1/examples/${ID}/viewers/${USER}`],
 ])("%s sends If-Match from the cached ETag, an Idempotency-Key and the CSRF header", async (_name, change, path) => {
   await readDetail('"v1"');
   answers.push(ok({ ...example, version: 2 }, '"v2"'));
@@ -88,17 +92,28 @@ test.each([
   expect(request?.headers.get("x-setpiece-csrf")).toBe("1");
 });
 
-test("a change takes the new ETag from its answer, so the next change sends it", async () => {
+test("a change puts the ETag of its answer in the cached detail, for the next change", async () => {
   await readDetail('"v1"');
   answers.push(ok({ ...example, name: "Second", version: 2 }, '"v2"'), ok({ ...example, version: 3 }, '"v3"'));
-  await run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Second" });
-  await run(hooks.shareExampleMutation(queryClient), { id: ID, user: USER });
+  await run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Second", etag: v1 });
+  const cached = queryClient.getQueryData(hooks.exampleKeys.detail(ID)) as { etag: Etag } | undefined;
+  expect(cached?.etag).toBe('"v2"');
+  await run(hooks.shareExampleMutation(queryClient), { id: ID, user: USER, etag: cached!.etag });
   expect(requests.map((r) => r.headers.get("if-match"))).toEqual(['"v1"', '"v2"']);
 });
 
-test("a change before the detail is read is refused without a request", async () => {
-  await expect(run(hooks.renameExampleMutation(queryClient), { id: ID, name: "x" })).rejects.toThrow(/useExample/);
-  expect(requests).toHaveLength(0);
+test("a background refetch after the read does not change the If-Match: the stale change gets 412", async () => {
+  await readDetail('"v1"');
+  // Someone else renames; the detail refetches in the background and caches v2.
+  answers.push(ok({ ...example, name: "Theirs", version: 2 }, '"v2"'));
+  await queryClient.refetchQueries({ queryKey: hooks.exampleKeys.detail(ID) });
+  requests = [];
+  answers.push(problem(412, "precondition-failed"), ok({ ...example, name: "Theirs", version: 2 }, '"v2"'));
+  const error = await run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Mine", etag: v1 }).catch((e: unknown) => e);
+  expect(error).toMatchObject({ kind: "conflict", intended: { name: "Mine" } });
+  expect(requests[0]?.headers.get("if-match")).toBe('"v1"');
+  // The conflict marks the detail stale so the conflict view reads the current record.
+  expect(queryClient.getQueryState(hooks.exampleKeys.detail(ID))?.isInvalidated).toBe(true);
 });
 
 test("one create keeps one Idempotency-Key across three retries", async () => {
@@ -137,7 +152,7 @@ test("403 on a read is not retried", async () => {
 test("412 is not retried and comes back as a conflict carrying the intended change", async () => {
   await readDetail();
   answers.push(problem(412, "precondition-failed"));
-  const error = await run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Mine" }).catch((e: unknown) => e);
+  const error = await run(hooks.renameExampleMutation(queryClient), { id: ID, name: "Mine", etag: v1 }).catch((e: unknown) => e);
   expect(error).toMatchObject({ kind: "conflict", status: 412, intended: { id: ID, name: "Mine" } });
   expect(requests).toHaveLength(1);
 });
@@ -190,6 +205,6 @@ test.each([401, 403, 404, 412, 422, 428])("shouldRetry never retries %i, even wh
 test("a delete removes the cached detail and refreshes the list", async () => {
   await readDetail();
   answers.push(ok({ id: ID, version: 2 }));
-  await run(hooks.deleteExampleMutation(queryClient), { id: ID });
+  await run(hooks.deleteExampleMutation(queryClient), { id: ID, etag: v1 });
   expect(queryClient.getQueryData(hooks.exampleKeys.detail(ID))).toBeUndefined();
 });

@@ -1,5 +1,6 @@
 // The API layer's public surface (AN-11): screens import from "@/api" only.
 export { ApiError, type ApiErrorKind, type Problem } from "./problem";
+export type { Etag, WithEtag } from "./etag";
 export { createQueryClient } from "./retry";
 export {
   useCreateExample,

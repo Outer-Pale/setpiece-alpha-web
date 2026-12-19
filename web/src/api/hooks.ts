@@ -15,10 +15,14 @@ type Body<T> = T extends { requestBody: { content: { "application/json": infer B
 export type ExampleSummary = Json<paths["/v1/examples"]["get"]["responses"][200]>[number];
 export type Example = Json<paths["/v1/examples/{id}"]["get"]["responses"][200]>;
 export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
-export type RenameExampleInput = { id: string } & Body<paths["/v1/examples/{id}"]["patch"]>;
-export type DeleteExampleInput = { id: string };
-export type ShareExampleInput = { id: string } & Body<paths["/v1/examples/{id}/viewers"]["post"]>;
-export type UnshareExampleInput = { id: string; user: string };
+// A change carries the ETag of the read the person acted on (useExample's
+// `data.etag`), not whatever the cache holds when it is sent: a background
+// refetch must not turn a stale change into a silent overwrite (AF-20).
+type Versioned = { id: string; etag: Etag };
+export type RenameExampleInput = Versioned & Body<paths["/v1/examples/{id}"]["patch"]>;
+export type DeleteExampleInput = Versioned;
+export type ShareExampleInput = Versioned & Body<paths["/v1/examples/{id}/viewers"]["post"]>;
+export type UnshareExampleInput = Versioned & { user: string };
 
 export const exampleKeys = {
   all: ["examples"] as const,
@@ -42,18 +46,12 @@ export const exampleQuery = (id: string) =>
     },
   });
 
-/**
- * The ETag of the cached detail. A change needs the detail read first (the list
- * carries no ETag). Read outside `call`, so a missing detail is not taken for a
- * network failure and retried.
- */
-function cachedEtag(queryClient: QueryClient, id: string): Etag {
-  const cached = queryClient.getQueryData(exampleQuery(id).queryKey);
-  if (!cached) throw new Error(`API layer: read example ${id} with useExample before changing it`);
-  return cached.etag;
-}
-
 type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
+
+/** After a 412 the cached detail is stale: refetch it for the conflict view. */
+function onConflict(queryClient: QueryClient, error: ApiError<unknown>, id: string) {
+  if (error.kind === "conflict") return queryClient.invalidateQueries({ queryKey: exampleKeys.detail(id) });
+}
 
 function afterChange(queryClient: QueryClient, id: string, result: WithEtag<Example> | null) {
   if (result) queryClient.setQueryData(exampleQuery(id).queryKey, result);
@@ -75,8 +73,7 @@ export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<C
 
 export const renameExampleMutation = (queryClient: QueryClient): ChangeOptions<RenameExampleInput, WithEtag<Example>> => ({
   mutationFn: async ({ input, key }) => {
-    const { id, ...body } = input;
-    const etag = cachedEtag(queryClient, id);
+    const { id, etag, ...body } = input;
     const { data, response } = await call(
       () =>
         api.PATCH("/v1/examples/{id}", {
@@ -89,11 +86,12 @@ export const renameExampleMutation = (queryClient: QueryClient): ChangeOptions<R
     return { data, etag: readEtag(response) };
   },
   onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
 export const deleteExampleMutation = (queryClient: QueryClient): ChangeOptions<DeleteExampleInput, void> => ({
   mutationFn: async ({ input, key }) => {
-    const etag = cachedEtag(queryClient, input.id);
+    const { etag } = input;
     await call(
       () =>
         api.DELETE("/v1/examples/{id}", {
@@ -104,12 +102,12 @@ export const deleteExampleMutation = (queryClient: QueryClient): ChangeOptions<D
     );
   },
   onSuccess: (_result, { input }) => afterChange(queryClient, input.id, null),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
 export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<ShareExampleInput, WithEtag<Example>> => ({
   mutationFn: async ({ input, key }) => {
-    const { id, ...body } = input;
-    const etag = cachedEtag(queryClient, id);
+    const { id, etag, ...body } = input;
     const { data, response } = await call(
       () =>
         api.POST("/v1/examples/{id}/viewers", {
@@ -122,11 +120,12 @@ export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<Sh
     return { data, etag: readEtag(response) };
   },
   onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
 export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<UnshareExampleInput, WithEtag<Example>> => ({
   mutationFn: async ({ input, key }) => {
-    const etag = cachedEtag(queryClient, input.id);
+    const { etag } = input;
     const { data, response } = await call(
       () =>
         api.DELETE("/v1/examples/{id}/viewers/{user}", {
@@ -138,12 +137,14 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
     return { data, etag: readEtag(response) };
   },
   onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
+  onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
 /**
  * A change as a user action: `mutate(input)` starts an action with a new key and
  * is ignored while one is running (AF-25, A3); `retry()` repeats the last action
- * with the same key.
+ * with the same key and ETag, for a failure that is not a conflict (after a
+ * conflict the person decides again, which is a new action).
  */
 function useAction<Input, Result>(options: ChangeOptions<Input, Result>) {
   const mutation = useMutation(options);
