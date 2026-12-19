@@ -8,9 +8,16 @@ FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09
 WORKDIR /repo
 RUN npm install --global pnpm@12.29.0
 COPY . .
+# The web app is built here too and served from /app/public (OP-432). COMMIT is the build stamp's commit
+# (AF-07), since the build context has no .git.
+ARG COMMIT=dev
 RUN --mount=type=secret,id=npm \
     printf '//npm.pkg.github.com/:_authToken=%s\n' "$(cat /run/secrets/npm)" > /tmp/npmrc \
-    && NPM_CONFIG_USERCONFIG=/tmp/npmrc pnpm --filter session deploy --prod /out \
+    && export NPM_CONFIG_USERCONFIG=/tmp/npmrc \
+    && pnpm --filter session deploy --prod /out \
+    && pnpm install --frozen-lockfile --filter web \
+    && COMMIT="$COMMIT" pnpm --filter web build \
+    && cp -r web/dist /out/public \
     ; status=$? ; rm -f /tmp/npmrc ; exit $status
 
 # The chassis base image (distroless, node at /nodejs/bin/node, user nonroot 65532), at the digest

@@ -12,9 +12,11 @@ import { STATUS_CODES } from "node:http";
 import { FastifyOtelInstrumentation } from "@fastify/otel";
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
+import { securityHeaders } from "./headers.ts";
 import { healthRoutes } from "./health.ts";
 import { registerRoutes, type RouteContext } from "./routes.ts";
 import { memorySessionStore, type SessionData } from "./sessions.ts";
+import { serveWeb, WEB_ROOT } from "./static.ts";
 
 export const SERVICE_NAME = "web-session";
 
@@ -62,6 +64,7 @@ export async function buildApp(logger: ChassisLogger, lifecycle: Lifecycle): Pro
       .type("application/problem+json")
       .send({ type: "about:blank", title: STATUS_CODES[status] ?? "Error", status, code: status >= 500 ? "internal" : "bad-request" });
   });
+  securityHeaders(app);
   healthRoutes(app, lifecycle);
   return app;
 }
@@ -102,6 +105,7 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   };
   registerRoutes(app, context);
   options.routes?.(app, context);
+  await serveWeb(app, WEB_ROOT);
   sharedLifecycle.registerDrainer(() => drain(app));
   installDrain(logger, { lifecycle: sharedLifecycle });
   await app.listen({ port: settings.port, host: settings.host });

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fastify/otel": "catalog:",
+    "@fastify/static": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@outer-pale/chassis-core": "catalog:",
     "fastify": "catalog:",
