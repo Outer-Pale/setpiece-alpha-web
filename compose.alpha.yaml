@@ -1,0 +1,33 @@
+# The session helper in its own Compose project, beside the platform's Kong on the edge network (R1.4).
+# Started by scripts/alpha-up, which sets SETPIECE_DIR to the set-piece-project checkout (OP-432).
+name: setpiece-alpha
+services:
+  session:
+    build:
+      context: .
+      dockerfile: session/Dockerfile
+      args:
+        COMMIT: ${COMMIT:-dev}
+      secrets: [npm]
+    image: setpiece-alpha/web-session:local
+    # 8080 in the container, published on the loopback address only.
+    ports: ["127.0.0.1:4000:8080"]
+    networks: [edge]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    secrets:
+      # Kong's certificate, the CA for the helper's calls to https://kong:8443 (R1, "TLS").
+      - source: kong_tls.crt
+        target: /run/secrets/chassis/kong_tls.crt
+networks:
+  edge:
+    name: setpiece_edge
+    external: true
+secrets:
+  # The package token, for the image build only (session/Dockerfile).
+  npm:
+    file: ${HOME}/.config/setpiece/packages-token
+  kong_tls.crt:
+    file: ${SETPIECE_DIR:?run scripts/alpha-up}/secrets/kong_tls.crt
