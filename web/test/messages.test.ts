@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { ApiError } from "../src/api/problem";
 import { catalogue, canRetry, messageFor } from "../src/messages/catalogue";
+import { conflictWords } from "../src/messages/conflict-words";
 import { words } from "../src/messages/words";
 
 // The app's copies of the design tables must equal them word for word
@@ -25,6 +26,14 @@ test("words.ts equals the words table in design/screens.md", () => {
   const rows = table("screens.md", "Words for Home, the list and the detail");
   expect(Object.keys(words).length).toBe(rows.length);
   expect(words).toEqual(Object.fromEntries(rows));
+});
+
+test("conflict-words.ts equals the Words table in design/flow-conflict.md", () => {
+  const rows = table("flow-conflict.md", "Words")
+    .filter(([key]) => key !== "Key")
+    .map(([key, text]) => [key!.replaceAll("`", ""), text]);
+  expect(rows.length).toBeGreaterThan(10);
+  expect(conflictWords).toEqual(Object.fromEntries(rows));
 });
 
 const problem = (status: number, code: string, retryable = false) =>

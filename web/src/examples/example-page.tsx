@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { useExample } from "@/api";
+import { useCallback, useState } from "react";
+import { useExample, type ApiError } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { catalogue } from "@/messages/catalogue";
 import { fill, words } from "@/messages/words";
+import { DeletedState } from "./conflict";
 import { DeleteDialog } from "./delete";
 import { ProblemState } from "./problem-state";
 import { RenameDialog } from "./rename";
@@ -15,6 +17,17 @@ const NOT_AVAILABLE = new Set([400, 403, 404]);
 // the `access` field (T1-02, B5), which the vendored contract does not have yet.
 export function ExamplePage({ id }: { id: string }) {
   const example = useExample(id);
+  // design/flow-conflict.md: a change that answered 404 ends in Deleted (C7);
+  // after a 412 the detail is read again, and a 404 there is Deleted too (C6),
+  // not "Example not available". `yourText` is a rename's typed name.
+  const [gone, setGone] = useState<{ yourText?: string | undefined } | null>(null);
+  const [changed, setChanged] = useState<{ yourText?: string | undefined } | null>(null);
+  const onFailed = useCallback((error: ApiError, yourText?: string) => {
+    if (error.status === 404) setGone({ yourText });
+    else if (error.kind === "conflict") setChanged({ yourText });
+  }, []);
+  const deleted = gone ?? (changed && example.error?.status === 404 ? changed : null);
+  if (deleted) return <DeletedState id={id} yourText={deleted.yourText} />;
   if (example.isPending) {
     return (
       <div role="status" aria-label={words["example.loading"]} className="flex flex-col gap-2">
@@ -45,8 +58,8 @@ export function ExamplePage({ id }: { id: string }) {
       <h1 className="text-lg font-medium">{name}</h1>
       <p>{fill(words["example.version"], { version })}</p>
       <div className="flex gap-2">
-        <RenameDialog example={example.data.data} etag={example.data.etag} />
-        <DeleteDialog example={example.data.data} etag={example.data.etag} />
+        <RenameDialog example={example.data.data} etag={example.data.etag} onFailed={onFailed} />
+        <DeleteDialog example={example.data.data} etag={example.data.etag} onFailed={onFailed} />
       </div>
     </>
   );

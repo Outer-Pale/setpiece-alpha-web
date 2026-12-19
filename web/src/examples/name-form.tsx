@@ -25,16 +25,23 @@ export type NameAction<Input> = {
 // Rename dialog). The name is checked before any call; the server's
 // `validation-failed` with pointer `/name` shows next to the field; any other
 // failure shows its catalogue row with the typed name kept, and Try again (or
-// the same name sent again) reuses the action's key.
+// the same name sent again) reuses the action's key. A 412 or 404 is the
+// conflict flow's to show (design/flow-conflict.md), so it shows no row here.
 export function NameForm<Input>({
   defaultName,
+  label = words["field.name"],
   submitLabel,
+  cancel,
   action,
   toInput,
   onNameChange,
 }: {
   defaultName: string;
+  /** The field's label; the conflict panel calls it "Your change". */
+  label?: string | undefined;
   submitLabel: string;
+  /** In place of Cancel, which closes the dialog. */
+  cancel?: { label: string; onClick: () => void } | undefined;
   action: NameAction<Input>;
   toInput: (name: string) => Input;
   /** Each change to the typed name, for the dialog's draft (OP-433). */
@@ -53,7 +60,7 @@ export function NameForm<Input>({
     <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit(({ name }) => action.mutate(toInput(name)))}>
       <div className="flex flex-col gap-2">
         <label htmlFor="example-name" className="text-sm font-medium">
-          {words["field.name"]}
+          {label}
         </label>
         <Input
           id="example-name"
@@ -76,13 +83,19 @@ export function NameForm<Input>({
           </p>
         )}
       </div>
-      {error && !onName && <ProblemState error={error} onRetry={action.retry} />}
+      {error && !onName && error.kind !== "conflict" && error.status !== 404 && <ProblemState error={error} onRetry={action.retry} />}
       <DialogFooter>
-        <DialogClose asChild>
-          <Button type="button" variant="outline">
-            {words["action.cancel"]}
+        {cancel ? (
+          <Button type="button" variant="outline" onClick={cancel.onClick}>
+            {cancel.label}
           </Button>
-        </DialogClose>
+        ) : (
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {words["action.cancel"]}
+            </Button>
+          </DialogClose>
+        )}
         <Button type="submit" disabled={action.isPending} aria-busy={action.isPending || undefined}>
           {action.isPending ? words["action.busy"] : submitLabel}
         </Button>

@@ -238,16 +238,6 @@ test("rename: a failure keeps the typed name, and Try again sends the same key a
   expect(new Set(patches.map((r) => r.headers.get("if-match")))).toEqual(new Set(['"1"']));
 });
 
-test("rename: a 412 shows the generic precondition-failed row until the conflict flow lands", async () => {
-  await openDetail();
-  press(words["action.rename"]);
-  answers.push(problem(412, "precondition-failed"), example("c", 2));
-  type("b");
-  press(words["action.save"]);
-  expect(await screen.findByText(catalogue["precondition-failed"]!.body)).toBeTruthy();
-  expect(nameField().value).toBe("b");
-});
-
 test("delete: the confirmation names the example; Delete sends If-Match and a key, then goes to the list", async () => {
   await openDetail();
   press(words["action.delete"]);
