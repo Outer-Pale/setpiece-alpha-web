@@ -74,12 +74,14 @@ const isTokenResponse = (b: unknown): b is TokenResponse => {
 function checkIdToken(idToken: string, expected: { issuer: string; clientId: string; nonce: string; now: number }) {
   const [, payload, , extra] = idToken.split(".");
   if (payload === undefined || extra !== undefined) throw new Refused("id token shape");
-  let claims: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   } catch {
     throw new Refused("id token shape");
   }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Refused("id token shape");
+  const claims = parsed as Record<string, unknown>;
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (claims.iss !== expected.issuer) throw new Refused("issuer");
   if (!aud.includes(expected.clientId)) throw new Refused("audience");

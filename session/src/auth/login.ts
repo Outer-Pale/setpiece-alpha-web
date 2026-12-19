@@ -49,7 +49,10 @@ export function safeReturnTo(value: unknown, origin: string): string {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(value)) return "/";
   const url = new URL(value, origin);
-  if (url.origin !== new URL(origin).origin || /^\/(?:auth|api)(?:\/|$)/.test(url.pathname)) return "/";
+  // Dot segments can normalise to a leading `//` (`/.//evil.example`), which a browser reads as another host.
+  if (url.origin !== new URL(origin).origin || url.pathname.startsWith("//") || /^\/(?:auth|api)(?:\/|$)/.test(url.pathname)) {
+    return "/";
+  }
   return url.pathname + url.search + url.hash;
 }
 
