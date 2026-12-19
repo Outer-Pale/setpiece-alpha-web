@@ -8,7 +8,7 @@ import { catalogue } from "@/messages/catalogue";
 import { fill, words } from "@/messages/words";
 import { ProblemState } from "./problem-state";
 
-// The contract's `Name` (minLength 1, maxLength 200); test/name-form.test.tsx
+// The contract's `Name` (minLength 1, maxLength 200); test/changes.test.tsx
 // keeps these equal to contracts/sample/openapi.yaml.
 export const NAME_MIN = 1;
 export const NAME_MAX = 200;

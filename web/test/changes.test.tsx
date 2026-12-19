@@ -255,6 +255,7 @@ test("delete: the confirmation names the example; Delete sends If-Match and a ke
   answers.push(json(200, { id: ID, version: 2 }), json(200, []));
   fireEvent.click(screen.getAllByRole("button", { name: words["action.delete"] }).at(-1)!);
   await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/examples" }));
+  expect(requests.map((r) => r.method)).toEqual(["GET", "DELETE"]); // no read of the deleted example
   const del = requests.find((r) => r.method === "DELETE")!;
   expect(del.headers.get("if-match")).toBe('"1"');
   expect(del.headers.get("idempotency-key")).toBeTruthy();
