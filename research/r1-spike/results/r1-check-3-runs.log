@@ -1,0 +1,39 @@
+=== run 1 21:58:11Z
+[0.6s] signed in, back at the helper
+[0.6s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.6s] /api/v1/examples 200 (first token)
+[0.6s] POST without the custom header: 403
+[0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.6s] waiting 65s past the access token's lifetime
+[65.8s] /api/v1/examples 200 after expiry; the helper refreshed
+[65.9s] signed out through end_session, back at the helper
+[65.9s] /auth/me 401
+[66.2s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0
+=== run 2 21:59:18Z
+[0.5s] signed in, back at the helper
+[0.5s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.5s] /api/v1/examples 200 (first token)
+[0.5s] POST without the custom header: 403
+[0.5s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.5s] waiting 65s past the access token's lifetime
+[65.7s] /api/v1/examples 200 after expiry; the helper refreshed
+[65.7s] signed out through end_session, back at the helper
+[65.7s] /auth/me 401
+[66.0s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0
+=== run 3 22:00:24Z
+[0.5s] signed in, back at the helper
+[0.6s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.6s] /api/v1/examples 200 (first token)
+[0.6s] POST without the custom header: 403
+[0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.6s] waiting 65s past the access token's lifetime
+[65.8s] /api/v1/examples 200 after expiry; the helper refreshed
+[65.8s] signed out through end_session, back at the helper
+[65.8s] /auth/me 401
+[66.1s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0

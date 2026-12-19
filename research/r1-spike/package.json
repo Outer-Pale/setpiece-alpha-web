@@ -1,0 +1,12 @@
+{
+  "name": "r1-spike",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike for OP-418 (R1). Not production code.",
+  "dependencies": {
+    "@fastify/cookie": "11.1.6",
+    "@fastify/oauth2": "8.3.3",
+    "fastify": "5.12.10",
+    "undici": "8.14.1"
+  }
+}
