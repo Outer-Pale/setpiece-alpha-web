@@ -5,6 +5,7 @@ import { readEtag, type Etag, type WithEtag } from "./etag";
 import type { paths } from "./generated/sample";
 import { startAction, type Action } from "./idempotency";
 import { ApiError } from "./problem";
+import { isFinal } from "./retry";
 
 // Query and mutation hooks for sample's seven routes (AN-11: screens use only
 // these). The option factories are exported to src/api's tests; screens use the hooks.
@@ -31,19 +32,24 @@ export const exampleKeys = {
 };
 
 export const examplesQuery = () =>
-  queryOptions({
+  queryOptions<ExampleSummary[], ApiError>({
     queryKey: exampleKeys.list(),
     queryFn: async ({ signal }) => (await call(() => api.GET("/v1/examples", { signal }), { signal })).data,
   });
 
 /** The detail keeps the ETag of its read with the record (AF-20). */
 export const exampleQuery = (id: string) =>
-  queryOptions({
+  queryOptions<WithEtag<Example>, ApiError>({
     queryKey: exampleKeys.detail(id),
     queryFn: async ({ signal }): Promise<WithEtag<Example>> => {
       const { data, response } = await call(() => api.GET("/v1/examples/{id}", { params: { path: { id } }, signal }), { signal });
       return { data, etag: readEtag(response) };
     },
+    // A refused or missing example is one request (A6, AF-24): not again on
+    // focus or reconnect, nor on coming back to the page; Try again is the person's.
+    refetchOnWindowFocus: (query) => !isFinal(query.state.error),
+    refetchOnReconnect: (query) => !isFinal(query.state.error),
+    retryOnMount: false,
   });
 
 type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
