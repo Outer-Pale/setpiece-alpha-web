@@ -31,14 +31,14 @@ export const exampleKeys = {
 };
 
 export const examplesQuery = () =>
-  queryOptions({
+  queryOptions<ExampleSummary[], ApiError>({
     queryKey: exampleKeys.list(),
     queryFn: async ({ signal }) => (await call(() => api.GET("/v1/examples", { signal }), { signal })).data,
   });
 
 /** The detail keeps the ETag of its read with the record (AF-20). */
 export const exampleQuery = (id: string) =>
-  queryOptions({
+  queryOptions<WithEtag<Example>, ApiError>({
     queryKey: exampleKeys.detail(id),
     queryFn: async ({ signal }): Promise<WithEtag<Example>> => {
       const { data, response } = await call(() => api.GET("/v1/examples/{id}", { params: { path: { id } }, signal }), { signal });

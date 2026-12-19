@@ -115,3 +115,30 @@ One state for each status and for no connection. Overlay or page as the catalogu
 | 503 | A dependency is down: OpenFGA (`authz-unavailable`, "Temporarily unavailable", A7), or the helper's forward (`unavailable`) | Catalogue row; input kept | Retry | T3-09 |
 | 504 | The time budget was spent (`deadline-exceeded`) or the helper timed out (`gateway-timeout`) | Catalogue row; input kept | Retry when `retryable` | T3-09 |
 | No connection | The browser cannot reach the helper. Same condition as the shell's Offline | Catalogue row `no-connection`; input kept | Retry | T3-09 |
+
+## Words for Home, the list and the detail
+
+Added by T3-05 (OP-434): no other design file had words for these. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+
+| key | words |
+|---|---|
+| home.heading | Welcome to the Setpiece alpha |
+| home.examples-link | Go to your examples |
+| home.can.heading | What you can do |
+| home.can.1 | Create, open, rename and delete examples |
+| home.can.2 | Share an example with a colleague, and take that access away |
+| home.cannot.heading | Not in the alpha |
+| home.cannot.1 | Floors, Projects and Library are coming later |
+| examples.heading | Examples |
+| examples.loading | Loading your examples |
+| examples.empty.title | No examples yet |
+| examples.empty.body | Examples you create, or that are shared with you, show here. |
+| examples.cap | Only your latest 50 examples show. |
+| example.loading | Loading the example |
+| example.version | Version {version} |
+| access.owner | Owner |
+| access.viewer | Viewer |
+| action.retry | Try again |
+| action.to-list | Back to your examples |
+| details.code | Code: {code} |
+| details.instance | Reference: {instance} |
