@@ -9,8 +9,8 @@ How to read it: as in `design/flow-conflict.md`. Status and Code are what the se
 - Share and remove access take a raw person id: a lowercase UUID (`example.ts:154`). There is no lookup by name or email, so the id must come from the colleague's Profile page (AF-06). The service checks only the pattern, not that the id belongs to someone in the organisation.
 - Only the owner may share or remove access (`model.fga:13`, `can_share`); a viewer may only read (`model.fga:11`).
 - Share needs `If-Match` and an `Idempotency-Key` (`example.ts:167`, `:172`). It moves the version and grants viewer in the same transaction, and also sends the grant to permissions straight after commit (`example.ts:176`, `:179`). If that direct call fails, the outbox still carries the grant, so the colleague gets access a little later (chassis-authz `grant.js:38-44`).
-- Remove access needs both headers too (`example.ts:197`). It sends the revoke to permissions before it changes anything (`example.ts:203`). A failed revoke fails the request and stores nothing, and the share normally stands (`share.test.ts:124-140`). If permissions applied the revoke but its answer was lost, the colleague may already have lost access; a retry settles it either way. That is why `unshare.failed` says what the app knows (nothing was changed in the example) and the flow never says the colleague still has access. A retry with the same key and the same `If-Match` sends the identical revoke and then succeeds (`share.test.ts:142-159`).
-- Removing access from someone who never had it still succeeds and moves the version: permissions stores the revoke and asks OpenFGA to delete the tuple with `on_missing: "ignore"` (`services/permissions/src/store.ts:61-76`; chassis-authz `openfga-http.js:161`), then answers 204. So the success words say "{id} no longer has access", which is true either way, never "removed".
+- Remove access needs both headers too (`example.ts:197`). It sends the revoke to permissions before it changes anything (`example.ts:203`). A failed revoke fails the request and stores nothing, and the share normally stands (`share.test.ts:124-140`). If permissions applied the revoke but its answer was lost, the colleague may already have lost access; a retry settles it either way. The fixed words of `unshare.failed` (review X-3) can overstate in that case: only "Nothing was changed" is certain. The flow never says the colleague still has access. A retry with the same key and the same `If-Match` sends the identical revoke and then succeeds (`share.test.ts:142-159`).
+- Removing access from someone who never had it still succeeds and moves the version: permissions stores the revoke and asks OpenFGA to delete the tuple with `on_missing: "ignore"` (`services/permissions/src/store.ts:50-78`; chassis-authz `openfga-http.js:161`), then answers 204. So the success words say "{id} no longer has access", which is true either way, never "removed".
 - There is no list of who an example is shared with (B6 and T1-05 are deferred, review X-10). To remove access, the owner types or pastes the id again.
 - Sharing with someone who already has access, or with yourself, succeeds and only moves the version. There is no special branch.
 - Until T1-02 (B5) merges, the read has no `access` field, so the app cannot hide actions from a viewer; S9 is that fallback. After it merges, a viewer sees no change actions at all (`design/screens.md`, Example detail, Viewer).
@@ -49,6 +49,8 @@ How to read it: as in `design/flow-conflict.md`. Status and Code are what the se
 | V2 | The colleague, after the share | 200 | - | set-piece-project@cefd8de services/sample/src/routes/example.ts:28-46; set-piece-project@cefd8de services/sample/src/authz/model.fga:11 | In their list on the next load. After T1-02, the row and the detail page are marked `viewer.label` and the detail page has no change actions; before it, there is no label and S9 applies. Normally at once; if the direct grant failed, a little later through the outbox. | Read; go back to the list |
 | V3 | The colleague, after access is removed | 403 | forbidden | set-piece-project@cefd8de services/sample/test/share.test.ts:161-168; chassis-authz@0.12.1 dist/check.js:90 | Gone from their next list load. An open detail page shows `not-found-or-no-access` on its next read or reload (A5). | `deleted.back` goes to the list |
 
+Not branches: 400 `idempotency-key-required` or `bad-request` (a missing or malformed key, chassis-http `idempotency.js:77-83`) is an app bug and shows its catalogue row.
+
 ## Words
 
 | Key | Text |
@@ -69,7 +71,5 @@ How to read it: as in `design/flow-conflict.md`. Status and Code are what the se
 | `unshare.done` | {id} no longer has access. |
 | `unshare.failed` | Access not removed. Nothing was changed. |
 | `viewer.label` | Viewer |
-
-Not branches: 400 `idempotency-key-required` or `bad-request` (a missing or malformed key, chassis-http `idempotency.js:77-83`) is an app bug and shows its catalogue row.
 
 `{id}` is the person id as sent, after trimming and lowercasing. "Back to examples" is `deleted.back` from `design/flow-conflict.md`. "Example not available" is the catalogue's title for `not-found-or-no-access` (review X-13); this file does not own it.
