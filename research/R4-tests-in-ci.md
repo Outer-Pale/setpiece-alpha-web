@@ -71,5 +71,5 @@ Ranked by likely saving, for OP-438 to try only if the run grows towards the lim
 
 - Keep edge.yml's set-up as it is: the token file, the GHCR login, the anonymous Docker config, port 8443 and `scripts/down` in an `always()` step.
 - The spike skips TLS verification in the browser (`ignoreHTTPSErrors`) because Kong's certificate is self-signed by `scripts/secrets-init`. The real harness should trust `platform/secrets/kong_tls.crt` instead (for the API client, `NODE_EXTRA_CA_CERTS`; for the browsers, a certificate store set up on the runner), matching set-piece-project's rule never to use `-k`.
-- Pin set-piece-project by commit, as here, and move the pin on purpose.
+- Pin set-piece-project by commit, as here, and take it from `contracts/SOURCE` so the stack and the generated client stay on the same commit.
 - `scripts/up --dev` cannot run in a Claude cloud session today: the image builds' `npm install` doesn't trust the session proxy's certificate (`SELF_SIGNED_CERT_IN_CHAIN`). Run the stack in Actions, or fix the builds to take the session's CA, before relying on a cloud session for e2e work.
