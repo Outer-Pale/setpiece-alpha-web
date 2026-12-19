@@ -1,0 +1,38 @@
+name: agent-review
+
+# Merge gate: main requires this check (OP-454). It passes only when a PR comment by someone with
+# write access has the line "agent-review: clean <head SHA>" for the exact commit this run checks,
+# posted after an independent agent review of that commit. pull_request_target runs main's copy of
+# this file, so a PR can't rewrite its own gate; the job checks out no PR code.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  agent-review:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Require a clean agent review of the head commit
+        run: |
+          export LINE="agent-review: clean $HEAD_SHA"
+          authors=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.body | gsub("\r"; "") | split("\n") | index(env.LINE)) | .user.login' | sort -u)
+          for login in $authors; do
+            permission=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .permission 2>/dev/null) || permission=none
+            case "$permission" in
+              admin|maintain|write)
+                echo "Agent review is clean for $HEAD_SHA (comment by $login)."
+                exit 0 ;;
+            esac
+          done
+          echo "::error::No clean agent review of $HEAD_SHA. Review it, comment '$LINE', then re-run this job."
+          exit 1
