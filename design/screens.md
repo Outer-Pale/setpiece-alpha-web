@@ -118,7 +118,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|
@@ -155,3 +155,16 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | action.delete | Delete |
 | action.cancel | Cancel |
 | action.busy | Saving |
+| shell.account | Your account |
+| menu.profile | Profile |
+| action.sign-out | Sign out |
+| action.sign-in-again | Sign in again |
+| signed-out.heading | You are signed out |
+| me.heading | Profile |
+| me.name | Name |
+| me.email | Email |
+| me.person-id | Person id |
+| me.person-id.hint | Colleagues paste this id to share an example with you. |
+| action.copy | Copy |
+| me.copied | Copied |
+| me.copy-failed | Couldn't copy. Select the id and copy it yourself. |

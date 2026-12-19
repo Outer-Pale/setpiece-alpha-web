@@ -35,6 +35,19 @@ export const words = {
   "action.delete": "Delete",
   "action.cancel": "Cancel",
   "action.busy": "Saving",
+  "shell.account": "Your account",
+  "menu.profile": "Profile",
+  "action.sign-out": "Sign out",
+  "action.sign-in-again": "Sign in again",
+  "signed-out.heading": "You are signed out",
+  "me.heading": "Profile",
+  "me.name": "Name",
+  "me.email": "Email",
+  "me.person-id": "Person id",
+  "me.person-id.hint": "Colleagues paste this id to share an example with you.",
+  "action.copy": "Copy",
+  "me.copied": "Copied",
+  "me.copy-failed": "Couldn't copy. Select the id and copy it yourself.",
 } as const;
 
 /** Fills `{name}` placeholders. */

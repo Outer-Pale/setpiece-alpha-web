@@ -1,6 +1,5 @@
 // Adapted from satnaing/shadcn-admin@de00d9aecf83d50a2aba9770fdf25c4811b39281 (MIT): src/components/layout/nav-user.tsx.
-// The person menu from site-map.md: Profile, then Sign out. T3-04 (OP-433)
-// fills in the person's name and wires Sign out.
+// The person menu from site-map.md: Profile, then Sign out (OP-433).
 import { Link } from '@tanstack/react-router'
 import { ChevronsUpDown } from 'lucide-react'
 import {
@@ -15,9 +14,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { words } from '@/messages/words'
+import { useSignOutAndLeave } from '@/session/sign-out'
 
 export function NavUser({ label }: { label: string }) {
   const { isMobile } = useSidebar()
+  const signOut = useSignOutAndLeave()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -40,9 +42,11 @@ export function NavUser({ label }: { label: string }) {
             sideOffset={4}
           >
             <DropdownMenuItem asChild>
-              <Link to='/me'>Profile</Link>
+              <Link to='/me'>{words['menu.profile']}</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem disabled>Sign out</DropdownMenuItem>
+            <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
+              {words['action.sign-out']}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

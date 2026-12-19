@@ -37,6 +37,7 @@ const example = (name: string, version: number) => json(200, { id: ID, name, ver
 const created = (name: string) => json(201, { id: ID, name, version: 1 }, { etag: '"1"' });
 
 beforeEach(() => {
+  sessionStorage.clear(); // no draft left by the last test (OP-433)
   answers = [];
   requests = [];
   navigate.mockReset();
