@@ -13,7 +13,7 @@ Spike R4 (Linear OP-429), 19 Dec 2026. Question: how long does one browser test 
 
 ## Timings
 
-All in seconds. "Job" is the runner's start to end, set-up and `scripts/down` included.
+All in seconds. "Job" is the runner's start to end, set-up and `scripts/down` included. The three runs are attempts 1 to 3 of one workflow run on the same commit, each re-run straight after the last on a fresh runner.
 
 | Run | `scripts/up --dev` | Playwright install (in parallel) | Wait for install | Test, 2 browsers | `scripts/down` | Job |
 |---|---|---|---|---|---|---|
@@ -71,5 +71,7 @@ Ranked by likely saving, for OP-438 to try only if the run grows towards the lim
 
 - Keep edge.yml's set-up as it is: the token file, the GHCR login, the anonymous Docker config, port 8443 and `scripts/down` in an `always()` step.
 - The spike skips TLS verification in the browser (`ignoreHTTPSErrors`) because Kong's certificate is self-signed by `scripts/secrets-init`. The real harness should trust `platform/secrets/kong_tls.crt` instead (for the API client, `NODE_EXTRA_CA_CERTS`; for the browsers, a certificate store set up on the runner), matching set-piece-project's rule never to use `-k`.
+- Run with one worker, as the repository's CLAUDE.md says (Kong rate-limits per client address). The spike ran its two browser projects in parallel, which was fine for two requests each but won't be for real journeys.
+- Don't upload traces from a lasting workflow as they are here: a trace records the typed password and the access token. The spike's stack is created and destroyed within the run, so its traces hold nothing that outlives it.
 - Pin set-piece-project by commit, as here, and take it from `contracts/SOURCE` so the stack and the generated client stay on the same commit.
 - `scripts/up --dev` cannot run in a Claude cloud session today: the image builds' `npm install` doesn't trust the session proxy's certificate (`SELF_SIGNED_CERT_IN_CHAIN`). Run the stack in Actions, or fix the builds to take the session's CA, before relying on a cloud session for e2e work.
