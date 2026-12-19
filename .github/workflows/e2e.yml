@@ -1,0 +1,114 @@
+name: e2e
+
+# The alpha's Playwright tests against the real stack (OP-438): set-piece-project at the commit in
+# contracts/SOURCE, brought up with its scripts/up --dev, then the tests in e2e/ on Chromium and Firefox with one
+# worker. The set-up is edge.yml's, as measured in research/R4-tests-in-ci.md.
+# When OP-432 lands, scripts/alpha-up and scripts/alpha-down replace the platform's up and down here.
+on:
+  pull_request:
+    paths:
+      - web/**
+      - session/**
+      - e2e/**
+      - contracts/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/e2e.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# As in edge.yml: the runner's Docker Hub login is refused since 16 Dec 2026, so every pull is anonymous.
+env:
+  DOCKER_CONFIG: /tmp/docker-config-anonymous
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      KONG_PUBLISH_PORT: "8443"
+      PUBLIC_URL: https://localhost:8443
+      KONG_URL: https://localhost:8443
+      SETPIECE_DIR: ${{ github.workspace }}/platform
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The platform commit from contracts/SOURCE
+        run: echo "PLATFORM_REF=$(tr -d '[:space:]' < contracts/SOURCE)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Outer-Pale/set-piece-project
+          ref: ${{ env.PLATFORM_REF }}
+          path: platform
+          persist-credentials: false
+      - name: Package token for scripts/build-local (this repository's GITHUB_TOKEN)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          install -d -m 700 ~/.config/setpiece
+          (umask 077; printf '%s' "$TOKEN" > ~/.config/setpiece/packages-token)
+      - name: Log in to GHCR for the init image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@outer-pale"
+      - run: pnpm install --frozen-lockfile
+      # The browsers install while the stack builds and starts, so the two costs overlap (R4).
+      - name: Install Chromium and Firefox (background)
+        run: |
+          (pnpm --filter e2e exec playwright install --with-deps chromium firefox > /tmp/pw-install.log 2>&1;
+           echo "rc=$?" >> /tmp/pw-install.log; touch /tmp/pw-install.done) &
+      - name: Start the platform (scripts/up --dev)
+        id: up
+        working-directory: platform
+        run: scripts/up --dev
+      - name: Wait for the browser install
+        run: |
+          for _ in $(seq 1 600); do [ -e /tmp/pw-install.done ] && break; sleep 1; done
+          tail -5 /tmp/pw-install.log
+          grep -q '^rc=0$' /tmp/pw-install.log
+      - name: Playwright
+        id: test
+        run: pnpm --filter e2e test
+      - name: Container logs on failure
+        if: failure() && steps.up.outcome != 'skipped'
+        run: |
+          mkdir -p e2e-logs
+          docker ps -a --format '{{.Names}}\t{{.Status}}' > e2e-logs/containers.txt
+          for c in $(docker ps -a --format '{{.Names}}' | grep -E 'kong|keycloak|edge-auth|sample|session'); do
+            docker logs "$c" > "e2e-logs/$c.log" 2>&1 || true
+          done
+      # Traces hold the typed password and tokens, but every secret is made by this run's secrets-init and the
+      # stack is gone when the job ends, so nothing in them outlives the run (R4). Kept a week.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-failure
+          path: |
+            e2e/test-results/
+            e2e-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop the platform (scripts/down)
+        if: always() && steps.up.outcome != 'skipped'
+        working-directory: platform
+        run: scripts/down

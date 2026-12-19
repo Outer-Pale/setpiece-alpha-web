@@ -22,7 +22,10 @@ catalog:
   "@outer-pale/chassis-testing": 0.12.1
   "@outer-pale/chassis-tsconfig": 0.12.1
   "@outer-pale/chassis-eslint-config": 0.12.1
+  "@axe-core/playwright": 4.14.1
   "@eslint/js": ^10.0.0
+  # 1.66.0, not the spike's 1.66.1: 1.66.1 is inside minimumReleaseAge until 21 Dec 2026.
+  "@playwright/test": 1.66.0
   "@types/node": ^26.0.0
   eslint: ^10.16.0
   typescript: ^5.9.0
