@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
 import { canRetry, messageFor } from "@/messages/catalogue";
@@ -5,10 +7,13 @@ import { fill, words } from "@/messages/words";
 
 // A failed read in place of the page's content: the catalogue row, the details
 // line (code and instance, never `detail`), and Try again only when the answer
-// allows it (design/message-catalogue.md, "How to read it").
+// allows it (design/message-catalogue.md, "How to read it"). A go-back row links
+// back to the list (design/screens.md, System states: 403, 404), and Try again
+// waits out a Retry-After (Kong's 429; OP-435).
 export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
   const message = messageFor(error);
   const instance = error.problem?.instance;
+  const waiting = useWaiting(error);
   return (
     <div role="alert" className="flex flex-col gap-2">
       <h2 className="font-medium">{message.title}</h2>
@@ -18,10 +23,22 @@ export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () 
         {instance && <span> · {fill(words["details.instance"], { instance })}</span>}
       </p>
       {canRetry(error) && (
-        <Button className="self-start" variant="outline" onClick={onRetry}>
+        <Button className="self-start" variant="outline" disabled={waiting} onClick={onRetry}>
           {words["action.retry"]}
         </Button>
       )}
+      {message.action === "go-back" && <Link to="/examples">{words["action.to-list"]}</Link>}
     </div>
   );
+}
+
+/** True until the error's Retry-After has passed. */
+function useWaiting(error: ApiError): boolean {
+  const [waited, setWaited] = useState<ApiError | null>(null);
+  useEffect(() => {
+    if (!error.retryAfter) return;
+    const timer = setTimeout(() => setWaited(error), error.retryAfter * 1000);
+    return () => clearTimeout(timer);
+  }, [error]);
+  return Boolean(error.retryAfter) && waited !== error;
 }

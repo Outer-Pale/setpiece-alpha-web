@@ -1,0 +1,18 @@
+{
+  "source": "@outer-pale/chassis-http 0.12.1 (tarball shasum 713de03ed3f586c933ec41b3092a530bb525acbd; no gitHead in the package), dist/error-handler.js lines 24-38, the CODES table. 0.12.1 is the catalog pin in pnpm-workspace.yaml, set-piece-project's version at contracts/SOURCE.",
+  "codes": {
+    "400": "bad-request",
+    "401": "unauthenticated",
+    "403": "forbidden",
+    "404": "not-found",
+    "409": "conflict",
+    "412": "precondition-failed",
+    "413": "payload-too-large",
+    "415": "unsupported-media-type",
+    "422": "unprocessable",
+    "428": "precondition-required",
+    "429": "too-many-requests",
+    "503": "unavailable",
+    "504": "gateway-timeout"
+  }
+}

@@ -22,6 +22,8 @@ export class ApiError<Intended = unknown> extends Error {
   readonly problem: Problem | undefined;
   /** The caller's change, on a conflict. */
   readonly intended: Intended | undefined;
+  /** Seconds to wait from the Retry-After header, when the answer had one (Kong's 429). */
+  readonly retryAfter: number | undefined;
 
   constructor(fields: {
     kind: ApiErrorKind;
@@ -30,6 +32,7 @@ export class ApiError<Intended = unknown> extends Error {
     retryable?: boolean;
     problem?: Problem | undefined;
     intended?: Intended | undefined;
+    retryAfter?: number | undefined;
     cause?: unknown;
   }) {
     super(`${fields.kind} ${fields.status ?? ""} ${fields.code}`.replace(/\s+/g, " ").trim(), { cause: fields.cause });
@@ -41,6 +44,7 @@ export class ApiError<Intended = unknown> extends Error {
     this.problem = fields.problem;
     this.errors = fields.problem?.errors ?? [];
     this.intended = fields.intended;
+    this.retryAfter = fields.retryAfter;
   }
 }
 
@@ -50,11 +54,20 @@ function isProblem(body: unknown): body is Problem {
   return typeof b.code === "string" && typeof b.status === "number";
 }
 
+/** Retry-After as seconds from now: delta-seconds or an HTTP date (RFC 9110 §10.2.3); undefined when absent or unreadable. */
+function retryAfterSeconds(header: string | null): number | undefined {
+  if (header === null) return undefined;
+  if (/^\d+$/.test(header.trim())) return Number(header.trim());
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? undefined : Math.max(0, (at - Date.now()) / 1000);
+}
+
 /** Maps a failed answer to an ApiError. `intended` is kept on a 412. */
 export function toApiError<Intended>(response: Response, body: unknown, intended?: Intended): ApiError<Intended> {
   const status = response.status;
+  const retryAfter = retryAfterSeconds(response.headers.get("retry-after"));
   const problemType = response.headers.get("content-type")?.toLowerCase().startsWith("application/problem+json");
-  if (!problemType || !isProblem(body)) return new ApiError({ kind: "unknown", status, code: "unknown" });
+  if (!problemType || !isProblem(body)) return new ApiError({ kind: "unknown", status, code: "unknown", retryAfter });
   const kind: ApiErrorKind = status === 412 ? "conflict" : status === 422 ? "bug" : "problem";
   return new ApiError({
     kind,
@@ -63,6 +76,7 @@ export function toApiError<Intended>(response: Response, body: unknown, intended
     retryable: body.retryable === true,
     problem: body,
     intended: kind === "conflict" ? intended : undefined,
+    retryAfter,
   });
 }
 

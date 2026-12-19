@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClientProvider, useQuery, type QueryClient } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Etag } from "../src/api";
@@ -103,8 +103,10 @@ test("jit me-unreachable: no answer from /auth/me shows no-connection with Try a
     throw new TypeError("Failed to fetch");
   };
   shell();
-  expect(await screen.findByText(catalogue["no-connection"]!.title, undefined, { timeout: 3000 })).toBeTruthy();
-  expect(screen.getByRole("button", { name: words["action.retry"] })).toBeTruthy();
+  // The page's row; the shell's offline indicator (OP-435) shows the same title with its own Try again.
+  const row = await screen.findByRole("alert", undefined, { timeout: 3000 });
+  expect(within(row).getByText(catalogue["no-connection"]!.title)).toBeTruthy();
+  expect(within(row).getByRole("button", { name: words["action.retry"] })).toBeTruthy();
   expect(screen.queryByText("the page")).toBeNull();
   expect(assign).not.toHaveBeenCalled();
 });
