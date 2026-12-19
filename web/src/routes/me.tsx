@@ -12,11 +12,14 @@ export function Me() {
   const signOut = useSignOutAndLeave();
   const [copy, setCopy] = useState<"copied" | "failed" | null>(null);
   if (!me) return null;
+  // A browser with no clipboard API (not a secure context) counts as refused.
   const copyId = () =>
-    navigator.clipboard.writeText(me.personId).then(
-      () => setCopy("copied"),
-      () => setCopy("failed"),
-    );
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(me.personId))
+      .then(
+        () => setCopy("copied"),
+        () => setCopy("failed"),
+      );
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-lg font-medium">{words["me.heading"]}</h1>
