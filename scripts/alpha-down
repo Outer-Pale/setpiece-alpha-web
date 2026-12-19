@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Stop the alpha, then the Setpiece stack (OP-432):
+#   scripts/alpha-down <path to a set-piece-project checkout>
+# The helper goes first: the platform's scripts/down can't remove setpiece_edge while the helper is on it.
+set -Eeuo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+[ $# -eq 1 ] || { echo "usage: scripts/alpha-down <path to a set-piece-project checkout>" >&2; exit 2; }
+SETPIECE_DIR=$(cd "$1" && pwd)
+export SETPIECE_DIR
+
+docker compose -f compose.alpha.yaml down --volumes --remove-orphans
+"$SETPIECE_DIR/scripts/down"

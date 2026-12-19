@@ -1,0 +1,4 @@
+# Settings of the session helper (web-session). Every setting has a default in src/config.ts;
+# an environment variable overrides a setting (port is PORT, logLevel is LOG_LEVEL).
+# Secrets are never written here: each is a file under /run/secrets/chassis/ (ADR 0013).
+{}

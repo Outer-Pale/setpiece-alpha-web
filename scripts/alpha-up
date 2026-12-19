@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Bring up the Setpiece stack and the alpha from clean checkouts (OP-432, A11):
+#   scripts/alpha-up <path to a set-piece-project checkout>
+# The checkout must be at the commit in contracts/SOURCE. Runs its scripts/up --dev, builds the session
+# helper's image (web app included), starts the helper, waits for it to be healthy and prints its URL.
+# Running it again changes nothing. scripts/alpha-down stops it all.
+set -Eeuo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+[ $# -eq 1 ] || { echo "usage: scripts/alpha-up <path to a set-piece-project checkout>" >&2; exit 2; }
+SETPIECE_DIR=$(cd "$1" && pwd)
+export SETPIECE_DIR
+
+want=$(cat contracts/SOURCE)
+have=$(git -C "$SETPIECE_DIR" rev-parse HEAD)
+if [ "$have" != "$want" ]; then
+  echo "scripts/alpha-up: $SETPIECE_DIR is at $have, not the pinned $want (contracts/SOURCE)" >&2
+  echo "  git -C $SETPIECE_DIR fetch origin $want && git -C $SETPIECE_DIR checkout $want" >&2
+  exit 2
+fi
+token=$HOME/.config/setpiece/packages-token
+[ -s "$token" ] || { echo "scripts/alpha-up: no package token in $token (see README)" >&2; exit 2; }
+
+# Kong on 8443, as the platform's workflows and the R1 spike run it; PUBLIC_URL must then end in the port.
+export KONG_PUBLISH_PORT=${KONG_PUBLISH_PORT:-8443}
+export PUBLIC_URL=${PUBLIC_URL:-https://localhost:$KONG_PUBLISH_PORT}
+"$SETPIECE_DIR/scripts/up" --dev
+
+# The web app's build stamp (AF-07).
+COMMIT=$(git rev-parse --short HEAD)
+export COMMIT
+docker compose -f compose.alpha.yaml up -d --build --wait --wait-timeout 120 session
+echo "The alpha is at http://localhost:4000/"

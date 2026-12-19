@@ -25,5 +25,5 @@ export default defineConfig({
   },
   server: { proxy: { "/auth": toHelper, "/api": toHelper } },
   preview: { headers: { "Content-Security-Policy": CSP } },
-  test: { include: ["test/**/*.test.ts"] },
+  test: { include: ["test/**/*.test.{ts,tsx}"] },
 });

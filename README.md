@@ -4,7 +4,16 @@ The Setpiece alpha front end: a React and Vite web app (`web/`) and its session 
 
 ## Run it
 
-One command will bring up the stack, the helper and the app from a clean checkout on Linux or WSL2 (acceptance check A11, documented by OP-447). It isn't written yet.
+One command brings up the Setpiece stack, the session helper and the app (OP-432; the full A11 walkthrough is OP-447). It needs Docker with Compose, git, a checkout of [Outer-Pale/set-piece-project](https://github.com/Outer-Pale/set-piece-project) at the commit in `contracts/SOURCE`, the package token in `~/.config/setpiece/packages-token`, and a `docker login ghcr.io` for the platform's signed init image.
+
+```sh
+git clone https://github.com/Outer-Pale/set-piece-project ../set-piece-project
+git -C ../set-piece-project checkout "$(cat contracts/SOURCE)"
+scripts/alpha-up ../set-piece-project     # prints http://localhost:4000/ once the helper is healthy
+scripts/alpha-down ../set-piece-project   # stops the helper, then the stack
+```
+
+`scripts/alpha-up` runs the platform's `scripts/up --dev` with Kong on 8443 (`KONG_PUBLISH_PORT` and `PUBLIC_URL` override it), then builds the helper's image with the web app inside and starts it from `compose.alpha.yaml` on `127.0.0.1:4000`. Running it again changes nothing. The helper serves the app under a strict content policy: scripts from its own origin only (`session/src/headers.ts`, which must equal `web/csp.ts`).
 
 ## Develop
 

@@ -38,6 +38,8 @@ jobs:
           if grep -rnE '^\s*(- )?uses[:]' .github/workflows | grep -v '@[0-9a-f]\{40\}'; then
             echo "::error::an action above is not pinned by a 40-character commit SHA"; exit 1
           fi
+      - name: Shell scripts pass shellcheck (OP-432)
+        run: shellcheck -x scripts/alpha-up scripts/alpha-down
       - run: pnpm install --frozen-lockfile
       - name: Type-check and lint
         run: pnpm -r check
@@ -61,3 +63,52 @@ jobs:
         run: pnpm --filter web exec playwright install --with-deps chromium firefox
       - name: Web shell under the CSP (Chromium and Firefox)
         run: pnpm --filter web test:browser
+
+  # The session helper's image (OP-426): built with the package token only as a BuildKit secret,
+  # it must report healthy by its exec-form HEALTHCHECK, run as uid 65532 and drain to exit 0 on SIGTERM.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to ghcr.io for the chassis base image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Every base image is pinned by digest
+        run: |
+          if grep -n '^FROM' session/Dockerfile | grep -v '@sha256:'; then
+            echo "::error::a FROM line above is not pinned by digest"; exit 1
+          fi
+      - name: Build the helper image
+        env:
+          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker build -f session/Dockerfile --secret id=npm,env=NPM_TOKEN --build-arg COMMIT="${GITHUB_SHA::7}" -t web-session:ci .
+      - name: The image reports healthy, runs as uid 65532 and drains to exit 0
+        run: |
+          docker run -d --name web-session --read-only --cap-drop ALL -p 127.0.0.1:4000:8080 web-session:ci
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' web-session)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          echo "health: $status"
+          [ "$status" = healthy ] || { docker logs web-session; exit 1; }
+          uid=$(docker top web-session -eo pid,uid | awk 'NR > 1 { print $2 }' | sort -u)
+          echo "uid: $uid"
+          [ "$uid" = 65532 ] || exit 1
+          # OP-432: the built app is served under the strict CSP, with the SPA fallback.
+          curl -sf -D headers.txt -o page.html http://127.0.0.1:4000/examples/1
+          grep -i "^content-security-policy: .*script-src 'self';" headers.txt
+          grep -q '<script type="module"' page.html
+          docker stop --timeout 25 web-session
+          code=$(docker inspect -f '{{.State.ExitCode}}' web-session)
+          docker logs web-session
+          echo "exit code: $code"
+          [ "$code" = 0 ]

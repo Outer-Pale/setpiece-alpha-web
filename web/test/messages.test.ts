@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { ApiError } from "../src/api/problem";
+import { catalogue, canRetry, messageFor } from "../src/messages/catalogue";
+import { words } from "../src/messages/words";
+
+// The app's copies of the design tables must equal them word for word
+// (CLAUDE.md: copy the design documents, don't reword them).
+function table(file: string, heading: string): string[][] {
+  const text = readFileSync(new URL(`../../design/${file}`, import.meta.url), "utf8");
+  const section = text.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "";
+  return section
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("| key |"))
+    .map((line) => line.slice(2, -2).split(" | "));
+}
+
+test("catalogue.ts equals design/message-catalogue.md", () => {
+  const rows = table("message-catalogue.md", "Catalogue");
+  expect(rows.length).toBeGreaterThan(30);
+  expect(catalogue).toEqual(Object.fromEntries(rows.map(([key, , , title, body, action]) => [key, { title, body, action }])));
+});
+
+test("words.ts equals the words table in design/screens.md", () => {
+  const rows = table("screens.md", "Words for Home, the list and the detail");
+  expect(Object.keys(words).length).toBe(rows.length);
+  expect(words).toEqual(Object.fromEntries(rows));
+});
+
+const problem = (status: number, code: string, retryable = false) =>
+  new ApiError({ kind: "problem", status, code, retryable, problem: { type: "x", title: code, status, code, retryable } });
+
+test.each([
+  [problem(503, "authz-unavailable", true), "authz-unavailable"],
+  [problem(500, "internal_error"), "internal-error"],
+  [problem(418, "http-418"), "status:4xx"],
+  [problem(599, "teapot"), "status:5xx"],
+  [new ApiError({ kind: "unknown", status: 429, code: "unknown" }), "status:429"],
+  [new ApiError({ kind: "unknown", status: 507, code: "unknown" }), "status:5xx"],
+  [new ApiError({ kind: "unreachable", code: "unreachable" }), "no-connection"],
+])("messageFor picks the row by code, then status, then class (%#)", (error, key) => {
+  expect(messageFor(error)).toBe(catalogue[key]);
+});
+
+test.each([
+  [problem(503, "unavailable", true), true],
+  [problem(500, "internal-error", false), false],
+  [problem(504, "deadline-exceeded", false), false],
+  [new ApiError({ kind: "unknown", status: 502, code: "unknown" }), true],
+  [new ApiError({ kind: "unknown", status: 500, code: "unknown" }), false],
+  [new ApiError({ kind: "unreachable", code: "unreachable" }), true],
+])("canRetry follows retryable, and counts 429/502/503/504 non-Problems and no answer as retryable (%#)", (error, expected) => {
+  expect(canRetry(error)).toBe(expected);
+});

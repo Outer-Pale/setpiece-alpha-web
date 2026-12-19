@@ -6,7 +6,7 @@ How to read it:
 
 - One section per inventory screen, in the spec's order. The State cell holds only the state's name; notes go in "When".
 - Rows marked "(not in the spec's inventory)" are states or dialogs the code or another plan makes real. "When" names the fact.
-- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), and the conflict, deleted, share and unshare words from the flow files (T4-02, OP-424). Where this file quotes a string, the review's interface contract already fixed it. The one string this file owns is Profile's copy failed line.
+- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), and the conflict, deleted, share and unshare words from the flow files (T4-02, OP-424). Where this file quotes a string, the review's interface contract already fixed it. This file owns Profile's copy failed line and the table "Words for Home, the list and the detail" at the end (OP-434, proposed and not yet approved by Harry).
 - Code facts are from set-piece-project `main` (`services/sample/src/routes/example.ts`, `services/sample/src/authz/model.fga`) and chassis `main`.
 - Routes and the navigation are in `design/site-map.md`.
 
@@ -115,3 +115,43 @@ One state for each status and for no connection. Overlay or page as the catalogu
 | 503 | A dependency is down: OpenFGA (`authz-unavailable`, "Temporarily unavailable", A7), or the helper's forward (`unavailable`) | Catalogue row; input kept | Retry | T3-09 |
 | 504 | The time budget was spent (`deadline-exceeded`) or the helper timed out (`gateway-timeout`) | Catalogue row; input kept | Retry when `retryable` | T3-09 |
 | No connection | The browser cannot reach the helper. Same condition as the shell's Offline | Catalogue row `no-connection`; input kept | Retry | T3-09 |
+
+## Words for Home, the list and the detail
+
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+
+| key | words |
+|---|---|
+| home.heading | Welcome to the Setpiece alpha |
+| home.examples-link | Go to your examples |
+| home.can.heading | What you can do |
+| home.can.1 | Create, open, rename and delete examples |
+| home.can.2 | Share an example with a colleague, and take that access away |
+| home.cannot.heading | Not in the alpha |
+| home.cannot.1 | Floors, Projects and Library are coming later |
+| examples.heading | Examples |
+| examples.loading | Loading your examples |
+| examples.empty.title | No examples yet |
+| examples.empty.body | Examples you create, or that are shared with you, show here. |
+| examples.cap | Only your latest 50 examples show. |
+| example.loading | Loading the example |
+| example.version | Version {version} |
+| access.owner | Owner |
+| access.viewer | Viewer |
+| action.retry | Try again |
+| action.to-list | Back to your examples |
+| details.code | Code: {code} |
+| details.instance | Reference: {instance} |
+| create.heading | Create an example |
+| rename.heading | Rename this example |
+| delete.heading | Delete this example? |
+| delete.body | "{name}" will be deleted, for you and anyone it is shared with. This can't be undone. |
+| field.name | Name |
+| field.name.required | Enter a name. |
+| field.name.too-long | Use {max} characters or fewer. |
+| action.create | Create |
+| action.rename | Rename |
+| action.save | Save |
+| action.delete | Delete |
+| action.cancel | Cancel |
+| action.busy | Saving |

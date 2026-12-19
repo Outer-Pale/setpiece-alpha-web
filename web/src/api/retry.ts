@@ -8,6 +8,12 @@ import { ApiError } from "./problem";
 export const MAX_RETRIES = 3;
 const NEVER = new Set([401, 403, 404, 412, 422, 428]);
 
+/** An answer that asking again cannot change: a 400 that says not retryable, or a status in NEVER. */
+export function isFinal(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status === undefined) return false;
+  return NEVER.has(error.status) || (error.status === 400 && !error.retryable);
+}
+
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_RETRIES || !(error instanceof ApiError)) return false;
   if (error.kind === "unreachable") return true;

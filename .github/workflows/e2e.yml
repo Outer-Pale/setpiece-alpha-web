@@ -1,9 +1,8 @@
 name: e2e
 
 # The alpha's Playwright tests against the real stack (OP-438): set-piece-project at the commit in
-# contracts/SOURCE, brought up with its scripts/up --dev, then the tests in e2e/ on Chromium and Firefox with one
-# worker. The set-up is edge.yml's, as measured in research/R4-tests-in-ci.md.
-# When OP-432 lands, scripts/alpha-up and scripts/alpha-down replace the platform's up and down here.
+# contracts/SOURCE and the session helper, brought up with scripts/alpha-up, then the tests in e2e/ on Chromium
+# and Firefox with one worker. The set-up is edge.yml's, as measured in research/R4-tests-in-ci.md.
 on:
   pull_request:
     paths:
@@ -77,10 +76,9 @@ jobs:
         run: |
           (pnpm --filter e2e exec playwright install --with-deps chromium firefox > /tmp/pw-install.log 2>&1;
            echo "rc=$?" >> /tmp/pw-install.log; touch /tmp/pw-install.done) &
-      - name: Start the platform (scripts/up --dev)
+      - name: Start the platform and the helper (scripts/alpha-up)
         id: up
-        working-directory: platform
-        run: scripts/up --dev
+        run: scripts/alpha-up platform
       - name: Wait for the browser install
         run: |
           for _ in $(seq 1 600); do [ -e /tmp/pw-install.done ] && break; sleep 1; done
@@ -108,7 +106,6 @@ jobs:
             e2e-logs/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Stop the platform (scripts/down)
+      - name: Stop the helper and the platform (scripts/alpha-down)
         if: always() && steps.up.outcome != 'skipped'
-        working-directory: platform
-        run: scripts/down
+        run: scripts/alpha-down platform

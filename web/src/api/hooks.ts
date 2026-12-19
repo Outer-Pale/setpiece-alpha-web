@@ -5,6 +5,7 @@ import { readEtag, type Etag, type WithEtag } from "./etag";
 import type { paths } from "./generated/sample";
 import { startAction, type Action } from "./idempotency";
 import { ApiError } from "./problem";
+import { isFinal } from "./retry";
 
 // Query and mutation hooks for sample's seven routes (AN-11: screens use only
 // these). The option factories are exported to src/api's tests; screens use the hooks.
@@ -31,19 +32,24 @@ export const exampleKeys = {
 };
 
 export const examplesQuery = () =>
-  queryOptions({
+  queryOptions<ExampleSummary[], ApiError>({
     queryKey: exampleKeys.list(),
     queryFn: async ({ signal }) => (await call(() => api.GET("/v1/examples", { signal }), { signal })).data,
   });
 
 /** The detail keeps the ETag of its read with the record (AF-20). */
 export const exampleQuery = (id: string) =>
-  queryOptions({
+  queryOptions<WithEtag<Example>, ApiError>({
     queryKey: exampleKeys.detail(id),
     queryFn: async ({ signal }): Promise<WithEtag<Example>> => {
       const { data, response } = await call(() => api.GET("/v1/examples/{id}", { params: { path: { id } }, signal }), { signal });
       return { data, etag: readEtag(response) };
     },
+    // A refused or missing example is one request (A6, AF-24): not again on
+    // focus or reconnect, nor on coming back to the page; Try again is the person's.
+    refetchOnWindowFocus: (query) => !isFinal(query.state.error),
+    refetchOnReconnect: (query) => !isFinal(query.state.error),
+    retryOnMount: false,
   });
 
 type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
@@ -144,23 +150,29 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * A change as a user action: `mutate(input)` starts an action with a new key and
  * is ignored while one is running (AF-25, A3); `retry()` repeats the last action
  * with the same key and ETag, for a failure that is not a conflict (after a
- * conflict the person decides again, which is a new action).
+ * conflict the person decides again, which is a new action). After any other
+ * failure, `mutate` with the same input is that retry too, so pressing Save again on
+ * an unchanged form cannot make a second change (AF-21, A3). `onSuccess` runs
+ * after the cache is updated, while the screen is still mounted.
  */
-function useAction<Input, Result>(options: ChangeOptions<Input, Result>) {
+function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSuccess?: (result: Result) => void) {
   const mutation = useMutation(options);
   const running = useRef(false);
   const run = (action: Action<Input>) => {
     if (running.current) return;
     running.current = true;
-    mutation.mutate(action, { onSettled: () => (running.current = false) });
+    mutation.mutate(action, { onSettled: () => (running.current = false), onSuccess: (result) => onSuccess?.(result) });
   };
+  // A conflict or a bug is not retried: the person (or the app) decides again.
+  const retriable = mutation.error && mutation.error.kind !== "conflict" && mutation.error.kind !== "bug";
+  const failed = retriable ? mutation.variables : undefined;
   return {
     data: mutation.data,
     error: mutation.error,
     status: mutation.status,
     isPending: mutation.isPending,
     reset: mutation.reset,
-    mutate: (input: Input) => run(startAction(input)),
+    mutate: (input: Input) => run(failed && JSON.stringify(failed.input) === JSON.stringify(input) ? failed : startAction(input)),
     retry: () => {
       if (mutation.variables) run(mutation.variables);
     },
@@ -169,8 +181,10 @@ function useAction<Input, Result>(options: ChangeOptions<Input, Result>) {
 
 export const useExamples = () => useQuery(examplesQuery());
 export const useExample = (id: string) => useQuery(exampleQuery(id));
-export const useCreateExample = () => useAction(createExampleMutation(useQueryClient()));
-export const useRenameExample = () => useAction(renameExampleMutation(useQueryClient()));
-export const useDeleteExample = () => useAction(deleteExampleMutation(useQueryClient()));
+export const useCreateExample = (onSuccess?: (result: WithEtag<Example>) => void) =>
+  useAction(createExampleMutation(useQueryClient()), onSuccess);
+export const useRenameExample = (onSuccess?: (result: WithEtag<Example>) => void) =>
+  useAction(renameExampleMutation(useQueryClient()), onSuccess);
+export const useDeleteExample = (onSuccess?: () => void) => useAction(deleteExampleMutation(useQueryClient()), onSuccess);
 export const useShareExample = () => useAction(shareExampleMutation(useQueryClient()));
 export const useUnshareExample = () => useAction(unshareExampleMutation(useQueryClient()));
