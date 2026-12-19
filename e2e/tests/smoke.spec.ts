@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { checkA11y, checkFirstLoad, expect, fillKeycloakForm, kongUrl, people, test, type Person } from "../fixtures/test.ts";
 
 // The harness's own smoke tests (OP-438). The journeys A1 to A9 live in their own files (OP-442 to OP-446).
@@ -17,6 +17,8 @@ for (const who of ["alice", "bob"] as const satisfies readonly Person[]) {
   test(`${who} gets through Keycloak's real sign-in form`, async ({ page }) => {
     // Until the helper serves /auth/login, open Keycloak's authorization page through Kong directly for the
     // test client. Nothing serves the redirect target, so wait only for the URL to commit (Firefox, R4).
+    // The client requires PKCE: without a challenge Keycloak redirects straight back with an error.
+    const challenge = createHash("sha256").update(randomBytes(32).toString("base64url")).digest("base64url");
     const redirect = `${kongUrl}/e2e-callback`;
     const auth = new URL(`${kongUrl}/realms/setpiece/protocol/openid-connect/auth`);
     auth.search = new URLSearchParams({
@@ -25,6 +27,8 @@ for (const who of ["alice", "bob"] as const satisfies readonly Person[]) {
       response_type: "code",
       scope: "openid",
       state: randomBytes(16).toString("base64url"),
+      code_challenge: challenge,
+      code_challenge_method: "S256",
     }).toString();
     await page.goto(auth.toString());
     await checkFirstLoad(page);
