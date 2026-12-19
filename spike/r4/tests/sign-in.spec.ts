@@ -33,7 +33,9 @@ test('test-dev signs in through Kong and calls sample', async ({ page, request, 
   }).toString();
 
   await page.goto(auth.toString());
+  // The realm has organizations on, so Keycloak asks for the username first and the password on a second page.
   await page.locator('#username').fill(user);
+  await page.locator('#kc-login').click();
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
 
