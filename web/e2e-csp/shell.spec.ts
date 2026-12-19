@@ -31,7 +31,7 @@ test("the shell renders under script-src 'self' with no CSP violation", async ({
     await expect(item).toHaveAttribute("aria-disabled", "true");
     await expect(item).toContainText("Coming later");
   }
-  await expect(page.getByTestId("build-stamp")).toHaveText("v0.1.0 · abc1234");
+  await expect(page.getByTestId("build-stamp")).toHaveText(/^v\d+\.\d+\.\d+ · abc1234$/);
 
   expect(violations, "before the person menu opens").toEqual([]);
   await page.getByTestId("person-name").click();
@@ -47,9 +47,11 @@ test("the shell renders under script-src 'self' with no CSP violation", async ({
   await expect(page.getByRole("link", { name: "Sign in again" })).toBeVisible();
   await expect(page.getByTestId("person-name")).toHaveCount(0);
 
-  await page.goto("/nope");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await expect(page.getByTestId("person-name")).toBeVisible();
+  for (const unknown of ["/nope", "/examples/abc/extra", "/me/x"]) {
+    await page.goto(unknown);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByTestId("person-name")).toBeVisible();
+  }
 
   expect(violations).toEqual([]);
   expect(consoleCsp).toEqual([]);
