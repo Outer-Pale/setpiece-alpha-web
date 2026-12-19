@@ -7,7 +7,7 @@ import { buildApp } from "../src/server.ts";
 test("a thrown handler error leaves one error-level record, without the query string", async () => {
   const lines: string[] = [];
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
-  const app = buildApp(logger, createLifecycle());
+  const app = await buildApp(logger, createLifecycle());
   app.get("/boom", async () => {
     throw new Error("handler failed");
   });

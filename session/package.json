@@ -8,8 +8,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fastify/otel": "catalog:",
+    "@opentelemetry/api": "catalog:",
     "@outer-pale/chassis-core": "catalog:",
     "fastify": "catalog:",
     "typebox": "catalog:"
+  },
+  "devDependencies": {
+    "@opentelemetry/context-async-hooks": "catalog:",
+    "@opentelemetry/core": "catalog:",
+    "@opentelemetry/sdk-trace": "catalog:"
   }
 }

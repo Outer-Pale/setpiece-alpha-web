@@ -7,7 +7,7 @@ const FIXED = ["time", "level", "msg", "service", "tenant", "trace_id", "span_id
 test("a request's log line is one JSON object with the fixed fields, and no cookie value or query string", async () => {
   const lines: string[] = [];
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
-  const app = buildApp(logger, createLifecycle());
+  const app = await buildApp(logger, createLifecycle());
   app.get("/probe", async () => ({ ok: true }));
 
   const cookie = "__Host-Http-setpiece_session=Zm9vYmFyLXNlc3Npb24taWQtdmFsdWU";
@@ -31,7 +31,7 @@ test("a request's log line is one JSON object with the fixed fields, and no cook
 test("a failing handler writes one exception record and answers 500 with no detail", async () => {
   const lines: string[] = [];
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
-  const app = buildApp(logger, createLifecycle());
+  const app = await buildApp(logger, createLifecycle());
   app.get("/boom", async () => {
     throw new Error("upstream said tok3n-value");
   });

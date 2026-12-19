@@ -9,6 +9,7 @@ import {
   type Lifecycle,
 } from "@outer-pale/chassis-core";
 import { STATUS_CODES } from "node:http";
+import { FastifyOtelInstrumentation } from "@fastify/otel";
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { healthRoutes } from "./health.ts";
@@ -22,12 +23,21 @@ export const SERVICE_NAME = "web-session";
  * and the sign-in callback's query string carries the code (R1, AN-03). This one logs the path only,
  * and never a header, so no cookie value reaches a log line.
  */
-export function buildApp(logger: ChassisLogger, lifecycle: Lifecycle): FastifyInstance {
+export async function buildApp(logger: ChassisLogger, lifecycle: Lifecycle): Promise<FastifyInstance> {
   const app = Fastify({
     loggerInstance: logger as FastifyBaseLogger,
     // The request id goes in the fixed field correlation_id.
     logController: new LogController({ disableRequestLogging: true, requestIdLogLabel: "correlation_id" }),
   });
+  // A server span per request, continuing the caller's traceparent, as chassis-http does (ADR 0016). It records
+  // only when telemetry.ts has started the SDK; log lines inside a request then carry its trace_id. The span's
+  // url.path drops the query string, like the log line, and the health probes get no span.
+  await app.register(
+    new FastifyOtelInstrumentation({
+      ignorePaths: (route) => route.url === "/livez" || route.url === "/readyz",
+      requestHook: (span, request) => span.setAttribute("url.path", request.url.split("?", 1)[0] ?? ""),
+    }).plugin(),
+  );
   app.addHook("onResponse", async (request, reply) => {
     request.log.info(
       {
@@ -83,7 +93,7 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   const secrets = Object.fromEntries(SECRETS.map((name) => [name, config.secret(name)]));
   const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel, secrets });
   installReporter(logger);
-  const app = buildApp(logger, sharedLifecycle);
+  const app = await buildApp(logger, sharedLifecycle);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
   const context: RouteContext = {
     logger,

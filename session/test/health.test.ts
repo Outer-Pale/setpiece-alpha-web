@@ -6,20 +6,20 @@ const logger = createChassisLogger({ service: "web-session", write: () => {} });
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => close?.());
 
-function app() {
+async function app() {
   const lifecycle = createLifecycle();
-  const a = buildApp(logger, lifecycle);
+  const a = await buildApp(logger, lifecycle);
   close = () => a.close();
   return { a, lifecycle };
 }
 
 test("/livez answers 200 from the start", async () => {
-  const { a } = app();
+  const { a } = await app();
   expect((await a.inject("/livez")).statusCode).toBe(200);
 });
 
 test("/readyz answers 503 until ready, 200 when ready, 503 once draining", async () => {
-  const { a, lifecycle } = app();
+  const { a, lifecycle } = await app();
   expect((await a.inject("/readyz")).statusCode).toBe(503);
   lifecycle.markReady();
   expect((await a.inject("/readyz")).statusCode).toBe(200);

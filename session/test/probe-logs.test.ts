@@ -7,7 +7,7 @@ test("health probes write no request line even at debug, while other requests do
   const lines: string[] = [];
   const logger = createChassisLogger({ service: "web-session", level: "debug", write: (l) => lines.push(l) });
   const lifecycle = createLifecycle();
-  const app = buildApp(logger, lifecycle);
+  const app = await buildApp(logger, lifecycle);
   app.get("/probe", async () => ({ ok: true }));
 
   expect((await app.inject("/livez")).statusCode).toBe(200);

@@ -7,10 +7,10 @@ const STATE = "st4te-value-71b2";
 const COOKIE_VALUE = "c29tZS1zZXNzaW9uLWlkLXZhbHVlLWhlcmU";
 const QUERY = `?code=${CODE}&state=${STATE}`;
 
-function harness() {
+async function harness() {
   const lines: string[] = [];
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
-  const app = buildApp(logger, createLifecycle());
+  const app = await buildApp(logger, createLifecycle());
   app.get("/boom", async () => {
     throw new Error("handler failed");
   });
@@ -21,7 +21,7 @@ function harness() {
 const headers = { cookie: `__Host-Http-setpiece_session=${COOKIE_VALUE}` };
 
 test("an unknown route (the callback before it exists) logs its path only, with no query string or cookie", async () => {
-  const { app, lines, records } = harness();
+  const { app, lines, records } = await harness();
   const res = await app.inject({ url: `/auth/callback${QUERY}`, headers });
   expect(res.statusCode).toBe(404);
   await app.close();
@@ -34,7 +34,7 @@ test("an unknown route (the callback before it exists) logs its path only, with 
 });
 
 test("a handler that throws logs its path only, with no query string or cookie, on any log line", async () => {
-  const { app, lines, records } = harness();
+  const { app, lines, records } = await harness();
   const res = await app.inject({ url: `/boom${QUERY}`, headers });
   expect(res.statusCode).toBe(500);
   await app.close();
