@@ -1,0 +1,45 @@
+name: ci
+
+# Installs the workspace with only GITHUB_TOKEN, then type-checks, lints and unit-tests every package (OP-421).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: "@outer-pale"
+      - name: Every action is pinned by full commit SHA
+        run: |
+          # [:] keeps this line from matching itself.
+          if grep -rnE '^\s*(- )?uses[:]' .github/workflows | grep -v '@[0-9a-f]\{40\}'; then
+            echo "::error::an action above is not pinned by a 40-character commit SHA"; exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check and lint
+        run: pnpm -r check
+      - name: Unit tests
+        run: pnpm -r test
