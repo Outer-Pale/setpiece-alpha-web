@@ -6,7 +6,7 @@ How to read it:
 
 - One section per inventory screen, in the spec's order. The State cell holds only the state's name; notes go in "When".
 - Rows marked "(not in the spec's inventory)" are states or dialogs the code or another plan makes real. "When" names the fact.
-- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), and the conflict, deleted, share and unshare words from the flow files (T4-02, OP-424). Where this file quotes a string, the review's interface contract already fixed it. The one string this file owns is Profile's copy failed line.
+- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), and the conflict, deleted, share and unshare words from the flow files (T4-02, OP-424). Where this file quotes a string, the review's interface contract already fixed it. This file owns Profile's copy failed line and the table "Words for Home, the list and the detail" at the end (OP-434, proposed and not yet approved by Harry).
 - Code facts are from set-piece-project `main` (`services/sample/src/routes/example.ts`, `services/sample/src/authz/model.fga`) and chassis `main`.
 - Routes and the navigation are in `design/site-map.md`.
 
@@ -118,7 +118,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Added by T3-05 (OP-434): no other design file had words for these. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|

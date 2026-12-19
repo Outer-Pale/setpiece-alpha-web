@@ -1,4 +1,4 @@
-import { MutationObserver, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
+import { focusManager, MutationObserver, onlineManager, QueryObserver, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as hooks from "../src/api/hooks";
 import type { Etag } from "../src/api/etag";
@@ -139,6 +139,26 @@ test("409 waits and retries with the same key, then 201", async () => {
   await run(hooks.createExampleMutation(queryClient), { name: "First" });
   expect(requests).toHaveLength(2);
   expect(requests[0]?.headers.get("idempotency-key")).toBe(requests[1]?.headers.get("idempotency-key"));
+});
+
+test.each([400, 403, 404])("a %i on the detail read stays one request through focus, reconnect and remount (A6, AF-24)", async (status) => {
+  answers.push(problem(status, "x"));
+  const observe = () => {
+    const observer = new QueryObserver(queryClient, hooks.exampleQuery(ID));
+    return { observer, stop: observer.subscribe(() => {}) };
+  };
+  const first = observe();
+  await vi.waitFor(() => expect(first.observer.getCurrentResult().status).toBe("error"));
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  first.stop();
+  const second = observe();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  second.stop();
+  focusManager.setFocused(undefined);
+  expect(requests).toHaveLength(1);
 });
 
 test("403 on a read is not retried", async () => {
