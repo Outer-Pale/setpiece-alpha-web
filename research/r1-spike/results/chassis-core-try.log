@@ -1,0 +1,9 @@
+{"time":"2026-12-19T21:52:41.854Z","level":"info","msg":"Server listening at http://127.0.0.1:3000","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null}
+{"time":"2026-12-19T21:52:41.855Z","level":"info","msg":"started","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null}
+{"time":"2026-12-19T21:52:43.546Z","level":"info","msg":"incoming request","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null,"reqId":"req-1","req":{"method":"GET","url":"/livez","host":"localhost:3000","remoteAddress":"127.0.0.1","remotePort":36496}}
+{"time":"2026-12-19T21:52:43.548Z","level":"info","msg":"request completed","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null,"reqId":"req-1","res":{"statusCode":200},"responseTime":2.3312909999999647}
+{"time":"2026-12-19T21:52:43.554Z","level":"info","msg":"incoming request","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null,"reqId":"req-2","req":{"method":"GET","url":"/readyz","host":"localhost:3000","remoteAddress":"127.0.0.1","remotePort":36508}}
+{"time":"2026-12-19T21:52:43.554Z","level":"info","msg":"request completed","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":null,"reqId":"req-2","res":{"statusCode":200},"responseTime":0.23916699999995217}
+{"time":"2026-12-19T21:52:43.555Z","level":"info","msg":"drain started","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":"chassis.drain.started"}
+{"time":"2026-12-19T21:52:43.555Z","level":"info","msg":"drain complete","service":"web-session","tenant":null,"trace_id":null,"span_id":null,"correlation_id":null,"event":"chassis.drain.complete"}
+exit 0

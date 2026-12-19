@@ -1,0 +1,3 @@
+/realms/setpiece/protocol/openid-connect/certs 200 {"keys":[{"kid":"adkmwoaY-kjeRAOJCpYIWNtZIzwyvcY4EFYWTYMq504
+/realms/setpiece/.well-known/openid-configuration 404 {"type":"https://outer-pale.github.io/set-piece-project/prob
+without servername: ERR_TLS_CERT_ALTNAME_INVALID
