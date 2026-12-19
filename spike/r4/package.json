@@ -1,0 +1,12 @@
+{
+  "name": "r4-spike",
+  "private": true,
+  "description": "Spike R4 (OP-429): one Playwright journey against set-piece-project's scripts/up --dev stack. Replaced by OP-438.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

@@ -1,0 +1,132 @@
+name: e2e-spike
+
+# Spike R4 (OP-429): how long one Playwright journey against set-piece-project's scripts/up --dev stack takes
+# from this repository, and whether this repository's GITHUB_TOKEN is enough for the chassis packages and images.
+# The set-up is copied from set-piece-project's edge workflow. OP-438 deletes or replaces this file.
+on:
+  push:
+    branches: [claude/project-thread-gmpflj]
+    paths:
+      - .github/workflows/e2e-spike.yml
+      - spike/r4/**
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+# As in edge.yml: the runner's Docker Hub login is refused since 16 Dec 2026, so every pull is anonymous.
+env:
+  DOCKER_CONFIG: /tmp/docker-config-anonymous
+  # set-piece-project main at the spike's start (19 Dec 2026).
+  PLATFORM_REF: cefd8de65f16eadc2cce8189e1ed5a2910996ee8
+
+jobs:
+  spike:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KONG_PUBLISH_PORT: "8443"
+      PUBLIC_URL: https://localhost:8443
+    steps:
+      - name: Start the clock
+        run: echo "T_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Outer-Pale/set-piece-project
+          ref: ${{ env.PLATFORM_REF }}
+          path: platform
+          persist-credentials: false
+      - name: Package token for scripts/build-local (this repository's GITHUB_TOKEN)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          install -d -m 700 ~/.config/setpiece
+          (umask 077; printf '%s' "$TOKEN" > ~/.config/setpiece/packages-token)
+      - name: Log in to GHCR for the init image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # Playwright's install runs while the stack builds and starts, so the two costs overlap.
+      - name: Install Playwright with Chromium and Firefox (background)
+        working-directory: spike/r4
+        run: |
+          npm ci --no-audit --no-fund
+          (start=$(date +%s); npx playwright install --with-deps chromium firefox > /tmp/pw-install.log 2>&1;
+           echo "rc=$? secs=$(( $(date +%s) - start ))" >> /tmp/pw-install.log; touch /tmp/pw-install.done) &
+      - name: scripts/up --dev
+        id: up
+        working-directory: platform
+        run: |
+          start=$(date +%s)
+          scripts/up --dev
+          echo "T_UP=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - name: Wait for the Playwright install
+        run: |
+          start=$(date +%s)
+          for _ in $(seq 1 600); do [ -e /tmp/pw-install.done ] && break; sleep 1; done
+          tail -1 /tmp/pw-install.log
+          grep -q '^rc=0 ' /tmp/pw-install.log
+          echo "T_PW_WAIT=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          echo "T_PW_INSTALL=$(tail -1 /tmp/pw-install.log | sed 's/.*secs=//')" >> "$GITHUB_ENV"
+      - name: Playwright journey
+        id: test
+        working-directory: spike/r4
+        env:
+          TEST_PASSWORD_FILE: ${{ github.workspace }}/platform/secrets/keycloak_test_user_password
+        run: |
+          start=$(date +%s)
+          rc=0
+          npx playwright test || rc=$?
+          echo "T_TEST=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          exit "$rc"
+      - name: Timings
+        if: always()
+        run: |
+          {
+            echo "## R4 timings (seconds)"
+            echo "| phase | seconds |"
+            echo "|---|---|"
+            echo "| scripts/up --dev | ${T_UP:-n/a} |"
+            echo "| Playwright install (parallel with up) | ${T_PW_INSTALL:-n/a} |"
+            echo "| wait for install after up | ${T_PW_WAIT:-n/a} |"
+            echo "| Playwright test (2 browsers) | ${T_TEST:-n/a} |"
+            echo "| job so far, before scripts/down | $(( $(date +%s) - T_START )) |"
+            echo
+            echo "Outcomes: up=${{ steps.up.outcome }} test=${{ steps.test.outcome }}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Container state on failure
+        if: failure() && steps.up.outcome != 'skipped'
+        working-directory: platform
+        run: |
+          . scripts/compose
+          docker compose -f compose.base.yaml -f compose.services.yaml ps -a || true
+          for c in setpiece-kong-1 setpiece-keycloak-1 setpiece-edge-auth-1 setpiece-sample-1; do
+            echo "== $c"; docker logs --tail 60 "$c" 2>&1 || true
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: r4-evidence
+          path: |
+            spike/r4/results.json
+            spike/r4/test-results/
+          if-no-files-found: ignore
+      - name: Down
+        if: always()
+        working-directory: platform
+        run: |
+          start=$(date +%s)
+          scripts/down
+          echo "scripts/down: $(( $(date +%s) - start )) s, job total: $(( $(date +%s) - T_START )) s" | tee -a "$GITHUB_STEP_SUMMARY"
