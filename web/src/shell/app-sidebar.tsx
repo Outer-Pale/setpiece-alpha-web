@@ -8,21 +8,29 @@ import {
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { useMe } from '@/api'
+import { words } from '@/messages/words'
 import { NavGroup } from './nav-group'
 import { NavUser } from './nav-user'
 
 export function AppSidebar() {
+  // Empty while /auth/me is pending (screens.md, Shell: Loading); a null
+  // organisation shows nothing, a null name falls back to the email.
+  const me = useMe().data
   return (
     <Sidebar collapsible='icon'>
       <SidebarHeader>
-        {/* The name from /auth/me; empty until T3-04 (OP-433) reads it. */}
-        <span data-testid='org-name' className='truncate px-2 font-semibold' />
+        {me?.organisation && (
+          <span data-testid='org-name' className='truncate px-2 font-semibold'>
+            {me.organisation}
+          </span>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <NavGroup />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser label='Your account' />
+        {me && <NavUser label={me.name ?? me.email ?? words['shell.account']} />}
         <p data-testid='build-stamp' className='px-2 text-xs text-muted-foreground'>
           v{__BUILD_VERSION__} · {__BUILD_COMMIT__}
         </p>

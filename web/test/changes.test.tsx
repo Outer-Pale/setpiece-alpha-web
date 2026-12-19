@@ -39,6 +39,7 @@ const example = (name: string, version: number) => json(200, { id: ID, name, ver
 const offline = () => new TypeError("Failed to fetch");
 
 beforeEach(() => {
+  sessionStorage.clear(); // no draft left by the last test (OP-433)
   answers = [];
   requests = [];
   navigate.mockReset();
