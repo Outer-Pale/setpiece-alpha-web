@@ -9,7 +9,7 @@ Spike for Linear OP-418 (T2-01), run 19 Dec 2026 in a cloud session against set-
 | Question | Call | In one line |
 |---|---|---|
 | R1.1 Library | **Go: `@fastify/oauth2` 8.3.3** | Code + PKCE S256 and refresh work. Logout is about 15 lines of our own, because the plugin has no logout. `openid-client` is not needed. |
-| R1.2 Client | **Go: a new confidential client `setpiece-alpha-web`** | `setpiece-edge-claims` keeps `setpiece-edge` in `aud`, and edge-auth accepts its first and refreshed tokens. OP-415 should copy the diff below, with three changes. |
+| R1.2 Client | **Go: a new confidential client `setpiece-alpha-web`** | `setpiece-edge-claims` keeps `setpiece-edge` in `aud`, and edge-auth accepts its first and refreshed tokens. OP-415 should copy `r1-spike/realm-client.diff`, with three changes. |
 | R1.3 Logout | **Go: back-channel** | The helper posts the refresh token to Keycloak's logout endpoint with its client credentials (204), which ends the Keycloak session. No token goes through the browser, and nothing depends on a browser navigation. The next sign-in asks for the password. |
 | R1.4 Placement | **Go: beside Kong, not behind it** | The helper runs in its own Compose project on external network `setpiece_edge`. It reaches the token endpoint, JWKS and API all through `https://kong:8443`. It needs no `idp` network. |
 | R1.5 RFC 10017 | **Go, with two changes to AN-01 and AN-02** | Use SameSite=Strict and the `__Host-Http-` cookie name. Require the custom header on every fetch to the helper (`/api/*`, `/auth/me`, `/auth/logout`), not only on state-changing ones. |
@@ -137,6 +137,12 @@ What OP-426, OP-430 and the web app build against. Every error is `application/p
 | `GET /auth/me` | `fetch`, `x-setpiece-csrf: 1` | 200 `{ sub, name, preferred_username, email, organization }` from the ID token, or 401 `unauthenticated`, or 403 `csrf`. Final shape of `organization` comes from OP-415's decision on the name. |
 | `POST /auth/logout` | `fetch`, `Origin` + `x-setpiece-csrf: 1` | 204; the helper has ended its session and Keycloak's on the back channel; the app goes to `/`. Cookie cleared. 502 `logout-failed` if Keycloak refuses; 403 `csrf`. |
 | `ANY /api/v1/*` | `fetch`, `x-setpiece-csrf: 1` on every call; `Origin` checked on non-GET; refresh is single-flight per session | Kong's status and body as they are, with `content-type`, `etag`, `location`, `retry-after` and `www-authenticate`. 401 `unauthenticated` when there's no session or refresh fails (the cookie is cleared). 403 `csrf`. 404 for a path outside `^/v1/[A-Za-z0-9/_-]*`. |
+
+**Left for the real helper (from the agent review's second pass, not built in the spike):**
+
+- **Logout errors.** Wrap the Keycloak logout call so a network error also answers 502 `logout-failed` as problem+json (the spike would answer a plain 500). On 502 the helper session is already gone while Keycloak's may live on, so the app should tell the person sign-out may be incomplete and offer to sign in and out again.
+- **The Origin check on non-GET calls wasn't exercised:** the forged POST in the check fails on the header first. OP-430's unit tests should send the header with a foreign Origin.
+- **The check's response-body scan collects bodies asynchronously,** so a late body could be missed. OP-442 should await each response's body before scanning, not copy this pattern.
 
 **Session cookie:** `__Host-Http-setpiece_session`, an opaque 256-bit random id. HttpOnly; Secure; SameSite=Strict; Path=/; no Domain; no Max-Age. Tokens live only in the helper's memory, keyed by that id. Logs carry the first 12 hex characters of the id's SHA-256, never the id or a token.
 
