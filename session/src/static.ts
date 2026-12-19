@@ -1,4 +1,5 @@
 import fastifyStatic from "@fastify/static";
+import { join, sep } from "node:path";
 import type { FastifyInstance } from "fastify";
 
 /** Where the image puts web/dist (session/Dockerfile). */
@@ -13,12 +14,14 @@ const NOT_THE_PAGE = /^\/(?:api|auth|assets)(?:\/|$)/;
  * index.html (the SPA fallback); everything else is a 404 Problem.
  */
 export async function serveWeb(app: FastifyInstance, root: string): Promise<void> {
+  // Judged under the root, so a root that itself sits in a folder named assets doesn't cache index.html.
+  const assets = join(root, "assets") + sep;
   await app.register(fastifyStatic, {
     root,
     wildcard: false,
     cacheControl: false,
     setHeaders: (reply, path) => {
-      reply.header("cache-control", path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+      reply.header("cache-control", path.startsWith(assets) ? "public, max-age=31536000, immutable" : "no-cache");
     },
   });
   app.setNotFoundHandler(async (request, reply) => {
