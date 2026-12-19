@@ -1,0 +1,30 @@
+packages:
+  - session
+  - web
+  - e2e
+
+# The same intake settings as Outer-Pale/set-piece-project's pnpm-workspace.yaml.
+engineStrict: true
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - "@outer-pale/*"
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - "@outer-pale/*"
+strictDepBuilds: true
+# Packages allowed to run an install script, each reviewed. None yet.
+allowBuilds: {}
+
+# The chassis at the version set-piece-project main uses (contracts/SOURCE).
+catalog:
+  "@outer-pale/chassis-core": 0.12.1
+  "@outer-pale/chassis-http": 0.12.1
+  "@outer-pale/chassis-testing": 0.12.1
+  "@outer-pale/chassis-tsconfig": 0.12.1
+  "@outer-pale/chassis-eslint-config": 0.12.1
+  "@eslint/js": ^10.0.0
+  "@types/node": ^26.0.0
+  eslint: ^10.16.0
+  typescript: ^5.9.0
+  typescript-eslint: ^8.0.0
+  vitest: ^5.1.2
