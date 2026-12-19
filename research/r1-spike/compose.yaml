@@ -1,0 +1,27 @@
+# SPIKE R1 (OP-418): the helper in its own Compose project, beside Kong on the stack's edge network (R1.4).
+name: r1-spike
+services:
+  helper:
+    image: node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    user: "1000:1000"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-https://localhost:8443}
+      KONG_URL: https://kong:8443
+      KONG_SERVERNAME: localhost
+      HELPER_ORIGIN: http://localhost:3000
+    volumes:
+      - ./:/app:ro
+    secrets: [kong_tls.crt, client_secret]
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [edge]
+networks:
+  edge:
+    name: setpiece_edge
+    external: true
+secrets:
+  kong_tls.crt:
+    file: ${SETPIECE_DIR:-../../../set-piece-project}/secrets/kong_tls.crt
+  client_secret:
+    file: ./.client_secret

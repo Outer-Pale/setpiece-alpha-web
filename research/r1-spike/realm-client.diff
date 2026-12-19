@@ -1,0 +1,40 @@
+diff --git a/platform/generate/realm.ts b/platform/generate/realm.ts
+index 9b100dc..06928e4 100644
+--- a/platform/generate/realm.ts
++++ b/platform/generate/realm.ts
+@@ -165,6 +165,28 @@ export function buildTestRealm(tenants: Tenants): Record<string, unknown> {
+     directAccessGrantsEnabled: true,
+     attributes: { ...baseClient.attributes, 'access.token.lifespan': '30' },
+   };
++  // SPIKE R1 (OP-418, local only, never pushed): the helper's client, as OP-415 would add it.
++  const idMapper = (name: string, mapper: string, config: Record<string, string>) => ({
++    name, protocol: 'openid-connect', protocolMapper: mapper,
++    config: { 'id.token.claim': 'true', 'access.token.claim': 'false', 'userinfo.token.claim': 'true', ...config },
++  });
++  const alphaClient = {
++    ...baseClient,
++    clientId: 'setpiece-alpha-web',
++    name: 'setpiece-alpha-web',
++    publicClient: false,
++    clientAuthenticatorType: 'client-secret',
++    secret: 'r1-spike-secret-not-for-use',
++    redirectUris: ['http://localhost:3000/auth/callback'],
++    webOrigins: ['http://localhost:3000'],
++    protocolMappers: [
++      clientIdMapper('setpiece-alpha-web'),
++      idMapper('name', 'oidc-full-name-mapper', {}),
++      idMapper('preferred_username', 'oidc-usermodel-attribute-mapper', { 'user.attribute': 'username', 'claim.name': 'preferred_username', 'jsonType.label': 'String' }),
++      idMapper('email', 'oidc-usermodel-attribute-mapper', { 'user.attribute': 'email', 'claim.name': 'email', 'jsonType.label': 'String' }),
++    ],
++    attributes: { ...baseClient.attributes, 'access.token.lifespan': '60', 'post.logout.redirect.uris': 'http://localhost:3000/*' },
++  };
+   // No edge audience scope: its tokens carry the wrong aud (and no client_id claim).
+   const otherClient = {
+     ...baseClient,
+@@ -209,5 +231,5 @@ export function buildTestRealm(tenants: Tenants): Record<string, unknown> {
+     credentials: [{ type: 'password', value: TEST_PASSWORD_SUBSTITUTION, temporary: false }],
+   }));
+ 
+-  return { ...realm, clients: [...realm.clients, testClient, otherClient], organizations, users };
++  return { ...realm, clients: [...realm.clients, testClient, otherClient, alphaClient], organizations, users };
+ }

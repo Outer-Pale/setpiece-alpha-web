@@ -1,0 +1,42 @@
+=== run 1 22:07:41Z
+[0.5s] signed in, back at the helper
+[0.5s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.6s] /api/v1/examples 200 (first token)
+[0.6s] POST without the custom header: 403
+[0.6s] GET /api without the custom header: 403
+[0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.6s] waiting 65s past the access token's lifetime
+[65.8s] 3 concurrent /api/v1/examples 200 after expiry; the helper refreshed once
+[65.8s] signed out (204)
+[65.8s] /auth/me 401, and 401 with the old cookie replayed; A9 still holds
+[66.1s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0
+=== run 2 22:08:47Z
+[0.5s] signed in, back at the helper
+[0.6s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.6s] /api/v1/examples 200 (first token)
+[0.6s] POST without the custom header: 403
+[0.6s] GET /api without the custom header: 403
+[0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.6s] waiting 65s past the access token's lifetime
+[65.8s] 3 concurrent /api/v1/examples 200 after expiry; the helper refreshed once
+[65.8s] signed out (204)
+[65.8s] /auth/me 401, and 401 with the old cookie replayed; A9 still holds
+[66.1s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0
+=== run 3 22:09:54Z
+[0.5s] signed in, back at the helper
+[0.5s] /auth/me 200: {"sub":"8baad7d9-323f-46e8-b842-52e3b6dd105c","name":"Test test-dev","preferred_username":"test-dev","email":"test-dev@example.test","organization":{"dev":{"tenant_id":["6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90"]}}}
+[0.6s] /api/v1/examples 200 (first token)
+[0.6s] POST without the custom header: 403
+[0.6s] GET /api without the custom header: 403
+[0.6s] A9 holds; helper cookies: __Host-Http-setpiece_session (HttpOnly, Secure, SameSite=Strict)
+[0.6s] waiting 65s past the access token's lifetime
+[65.8s] 3 concurrent /api/v1/examples 200 after expiry; the helper refreshed once
+[65.8s] signed out (204)
+[65.8s] /auth/me 401, and 401 with the old cookie replayed; A9 still holds
+[66.1s] Keycloak asks for the password again
+R1 CHECK PASS
+exit 0
