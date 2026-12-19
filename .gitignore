@@ -1,3 +1,5 @@
 node_modules/
 .work/
 dist/
+web/playwright-report/
+web/test-results/
