@@ -18,9 +18,6 @@ test('test-dev signs in through Kong and calls sample', async ({ page, request, 
   const state = b64url(randomBytes(16));
   const redirectUri = `${baseURL}/r4-callback`;
 
-  // Nothing serves the callback yet, so answer it in the browser and keep the URL.
-  await page.route('**/r4-callback*', (route) => route.fulfill({ status: 200, body: 'r4 callback' }));
-
   const auth = new URL(`${baseURL}${oidc}/auth`);
   auth.search = new URLSearchParams({
     client_id: client,
@@ -39,7 +36,9 @@ test('test-dev signs in through Kong and calls sample', async ({ page, request, 
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
 
-  await page.waitForURL('**/r4-callback*');
+  // Nothing serves the callback yet, so Kong answers 404 there. Firefox doesn't let page.route answer a
+  // navigation that arrives by redirect, so the test only waits for the URL to commit and reads the code from it.
+  await page.waitForURL('**/r4-callback*', { waitUntil: 'commit' });
   const back = new URL(page.url());
   expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
   expect(back.searchParams.get('state')).toBe(state);
