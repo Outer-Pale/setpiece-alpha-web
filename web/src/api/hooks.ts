@@ -15,6 +15,8 @@ type Body<T> = T extends { requestBody: { content: { "application/json": infer B
 
 export type ExampleSummary = Json<paths["/v1/examples"]["get"]["responses"][200]>[number];
 export type Example = Json<paths["/v1/examples/{id}"]["get"]["responses"][200]>;
+/** What a change answers: the example without the reader's `access` (B5 is on reads only). */
+export type ChangedExample = Json<paths["/v1/examples/{id}"]["patch"]["responses"][200]>;
 export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
 // A change carries the ETag of the read the person acted on (useExample's
 // `data.etag`), not whatever the cache holds when it is sent: a background
@@ -59,14 +61,19 @@ function onConflict(queryClient: QueryClient, error: ApiError<unknown>, id: stri
   if (error.kind === "conflict") return queryClient.invalidateQueries({ queryKey: exampleKeys.detail(id) });
 }
 
-function afterChange(queryClient: QueryClient, id: string, result: WithEtag<Example> | null) {
-  if (result) queryClient.setQueryData(exampleQuery(id).queryKey, result);
+function afterChange(queryClient: QueryClient, id: string, result: WithEtag<ChangedExample> | null) {
+  // A change answers without `access`; the person's own access is the same
+  // after their change, so the cached read's flags carry over until the refetch.
+  if (result)
+    queryClient.setQueryData(exampleQuery(id).queryKey, (old) =>
+      old ? { data: { ...result.data, access: old.data.access }, etag: result.etag } : undefined,
+    );
   else queryClient.removeQueries({ queryKey: exampleKeys.detail(id) });
   // Every change moves the version, which the list shows too.
   return queryClient.invalidateQueries({ queryKey: exampleKeys.all });
 }
 
-export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<CreateExampleInput, WithEtag<Example>> => ({
+export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<CreateExampleInput, WithEtag<ChangedExample>> => ({
   mutationFn: async ({ input, key }) => {
     const { data, response } = await call(
       () => api.POST("/v1/examples", { body: input, headers: { "idempotency-key": key } }),
@@ -77,7 +84,7 @@ export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<C
   onSuccess: (result) => afterChange(queryClient, result.data.id, result),
 });
 
-export const renameExampleMutation = (queryClient: QueryClient): ChangeOptions<RenameExampleInput, WithEtag<Example>> => ({
+export const renameExampleMutation = (queryClient: QueryClient): ChangeOptions<RenameExampleInput, WithEtag<ChangedExample>> => ({
   mutationFn: async ({ input, key }) => {
     const { id, etag, ...body } = input;
     const { data, response } = await call(
@@ -111,7 +118,7 @@ export const deleteExampleMutation = (queryClient: QueryClient): ChangeOptions<D
   onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
-export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<ShareExampleInput, WithEtag<Example>> => ({
+export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<ShareExampleInput, WithEtag<ChangedExample>> => ({
   mutationFn: async ({ input, key }) => {
     const { id, etag, ...body } = input;
     const { data, response } = await call(
@@ -129,7 +136,7 @@ export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<Sh
   onError: (error, { input }) => onConflict(queryClient, error, input.id),
 });
 
-export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<UnshareExampleInput, WithEtag<Example>> => ({
+export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<UnshareExampleInput, WithEtag<ChangedExample>> => ({
   mutationFn: async ({ input, key }) => {
     const { etag } = input;
     const { data, response } = await call(
@@ -155,13 +162,13 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * an unchanged form cannot make a second change (AF-21, A3). `onSuccess` runs
  * after the cache is updated, while the screen is still mounted.
  */
-function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSuccess?: (result: Result) => void) {
+function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSuccess?: (result: Result, input: Input) => void) {
   const mutation = useMutation(options);
   const running = useRef(false);
   const run = (action: Action<Input>) => {
     if (running.current) return;
     running.current = true;
-    mutation.mutate(action, { onSettled: () => (running.current = false), onSuccess: (result) => onSuccess?.(result) });
+    mutation.mutate(action, { onSettled: () => (running.current = false), onSuccess: (result) => onSuccess?.(result, action.input) });
   };
   // A conflict or a bug is not retried: the person (or the app) decides again.
   const retriable = mutation.error && mutation.error.kind !== "conflict" && mutation.error.kind !== "bug";
@@ -181,10 +188,12 @@ function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSucce
 
 export const useExamples = () => useQuery(examplesQuery());
 export const useExample = (id: string) => useQuery(exampleQuery(id));
-export const useCreateExample = (onSuccess?: (result: WithEtag<Example>) => void) =>
+export const useCreateExample = (onSuccess?: (result: WithEtag<ChangedExample>) => void) =>
   useAction(createExampleMutation(useQueryClient()), onSuccess);
-export const useRenameExample = (onSuccess?: (result: WithEtag<Example>) => void) =>
+export const useRenameExample = (onSuccess?: (result: WithEtag<ChangedExample>) => void) =>
   useAction(renameExampleMutation(useQueryClient()), onSuccess);
 export const useDeleteExample = (onSuccess?: () => void) => useAction(deleteExampleMutation(useQueryClient()), onSuccess);
-export const useShareExample = () => useAction(shareExampleMutation(useQueryClient()));
-export const useUnshareExample = () => useAction(unshareExampleMutation(useQueryClient()));
+export const useShareExample = (onSuccess?: (result: WithEtag<ChangedExample>, input: ShareExampleInput) => void) =>
+  useAction(shareExampleMutation(useQueryClient()), onSuccess);
+export const useUnshareExample = (onSuccess?: (result: WithEtag<ChangedExample>, input: UnshareExampleInput) => void) =>
+  useAction(unshareExampleMutation(useQueryClient()), onSuccess);

@@ -70,7 +70,7 @@ test.each([
 });
 
 test("detail: reads its own URL with the CSRF header and shows the name and version from the real answer", async () => {
-  answers.push(json(200, { id: ID, name: "Quarterly plan", version: 7 }, { etag: '"7"' }));
+  answers.push(json(200, { id: ID, name: "Quarterly plan", version: 7, access: { change: true, share: true } }, { etag: '"7"' }));
   show(<ExamplePage id={ID} />);
   expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Quarterly plan");
   expect(screen.getByText("Version 7")).toBeTruthy();
@@ -93,7 +93,7 @@ test("list: Kong's non-Problem 503 shows the status:503 row with Try again, and 
   answers.push(json(503, { message: "failure to get a peer from the ring-balancer" }));
   show(<ExamplesPage />);
   expect(await screen.findByText(catalogue["status:503"]!.body)).toBeTruthy();
-  answers.push(json(200, [{ id: ID, name: "Back again", version: 1 }]));
+  answers.push(json(200, [{ id: ID, name: "Back again", version: 1, access: { change: true, share: true } }]));
   fireEvent.click(screen.getByRole("button", { name: words["action.retry"] }));
   expect(await screen.findByRole("link", { name: "Back again" })).toBeTruthy();
 });
@@ -120,9 +120,9 @@ test("list: the details line shows the code and instance, never the Problem's de
 
 test("list: rows keep the API's order exactly, with no client-side sort", async () => {
   const rows = [
-    { id: "019b3a1e-0000-7000-8000-00000000000a", name: "Middle", version: 1 },
-    { id: "019b3a1e-0000-7000-8000-00000000000f", name: "Zed", version: 1 },
-    { id: "019b3a1e-0000-7000-8000-000000000001", name: "Alpha", version: 1 },
+    { id: "019b3a1e-0000-7000-8000-00000000000a", name: "Middle", version: 1, access: { change: true, share: true } },
+    { id: "019b3a1e-0000-7000-8000-00000000000f", name: "Zed", version: 1, access: { change: true, share: true } },
+    { id: "019b3a1e-0000-7000-8000-000000000001", name: "Alpha", version: 1, access: { change: true, share: true } },
   ];
   answers.push(json(200, rows));
   show(<ExamplesPage />);
