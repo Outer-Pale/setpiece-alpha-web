@@ -39,7 +39,7 @@ Shows, at `/examples`, each example the person can read with its name and access
 |---|---|---|---|---|
 | Loading | `GET /v1/examples` has not answered | A loading placeholder in place of the list | Wait | T3-05 |
 | Empty | The list answered `[]`: the person owns nothing and nothing is shared with them | An empty state saying there are no examples yet | Create | T3-05 |
-| List | The list answered one or more rows, newest first, at most 50 (`example.ts:48-69`) | One row per example: name, then "Owner" or "Viewer" from the `access` field (T1-02, B5); the latest-50 note | Open a row; Create | T3-05 |
+| List | The list answered one or more rows, at most 50, ordered by id descending, which is newest first because ids are `uuidv7()` (`example.ts:48-69`, `migrations/0001_init.sql`); past OpenFGA's list limit the newest can be missing | One row per example: name, then "Owner" or "Viewer" from the `access` field (T1-02, B5); the latest-50 note | Open a row; Create | T3-05 |
 | Error | The list failed: any status the catalogue covers, or no connection | The catalogue message for the code, in place of the list | Retry when the Problem is `retryable` | T3-05, T3-09 |
 
 ## Create
@@ -60,8 +60,8 @@ Shows, at `/examples/:id`, the example's name, version and the person's access, 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Loading | `GET /v1/examples/{id}` has not answered | A loading placeholder | Wait | T3-05 |
-| Owner | The read answered with `access.change` and `access.share` true (owner only: `model.fga`, `can_change` and `can_share`) | Name as the page heading, version, "Owner", and Rename, Delete, Share, Remove access | Any of the four | T3-05, T3-06, T3-08 |
-| Viewer | The read answered with both `access` flags false (`can_read` only) | Name, version, "Viewer"; no change actions at all, not greyed ones | Read; go back to the list | T3-05 |
+| Owner | The read answered with `access.change` and `access.share` true. The `access` field comes with T1-02 (B5); it is not on `main` yet. Only the owner has `can_change` and `can_share` (`model.fga`) | Name as the page heading, version, "Owner", and Rename, Delete, Share, Remove access | Any of the four | T3-05, T3-06, T3-08 |
+| Viewer | The read answered with both `access` flags false (T1-02); a viewer has `can_read` only (`model.fga`) | Name, version, "Viewer"; no change actions at all, not greyed ones | Read; go back to the list | T3-05 |
 | Not found or no access | The read answered 400 (malformed id, `validation-failed`, before any check: `example.ts:12`, `:34`), 403 or 404. One request, no retry (A6, AF-24) | Catalogue key `not-found-or-no-access`, title "Example not available" (review X-13) | Go to the list | T3-05, T3-09 |
 | Conflict | A rename, delete, share or unshare answered 412: the example changed since it was read. Share and unshare change the version too (`example.ts:176`, `:207`) | The conflict panel, heading "This example changed", the current name and version, and the person's change kept (flow file, T4-02) | Apply my change or Discard my change, and the per-action buttons in review X-2 | T3-07 |
 | Deleted | A change answered 404 because the row is gone (`requireStored` answers 404 before any version check), or the refetch after a 412 answered 404 | Heading "This example was deleted" (flow file, T4-02) | Go to the list | T3-07 |

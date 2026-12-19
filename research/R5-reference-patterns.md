@@ -14,9 +14,9 @@ Spike R5 for OP-420: patterns, not visuals. Read 19 Dec 2026.
 
 - **N1. One "work" entry, scopes inside it.** Foundry's sidebar has a single Files item; personal and shared work are shortcuts on its landing page ("Portfolios, Projects, Your files, and Shared with you") (2). The sidebar is not split by who owns what.
 - **N2. Personal space first, and the default.** Every Foundry user has a personal project where new resources land by default (1). Every Notion workspace has a Private section that only its owner sees (4).
-- **N3. Shared-with-me is a view, not a place.** Notion files pages others invite you to under Shared, which appears "as soon as you invite someone" (4); Foundry has "Shared with you" (2). Neither moves the item.
+- **N3. Shared work gets its own view.** Notion's Shared section holds pages shared with select people, and appears "as soon as you invite someone" (4); Foundry has a "Shared with you" shortcut (2).
 - **N4. Team spaces sit between personal and organisation.** Notion lists Teamspaces with Shared and Private, and lets people reorder sections (3, 4). This matches Floors (FE-42: personal, team, department, organisation).
-- **N5. Roles live on the container.** Foundry projects give users Viewer, Editor or Owner (1). Neither tool greys out navigation: what you can't reach is simply not listed (Notion private teamspaces) or marked with a padlock (closed teamspaces) (3).
+- **N5. Roles live on the container.** Foundry projects give users Viewer, Editor or Owner (1). Notion hides private teamspaces from non-members and marks closed ones with a padlock (3).
 - **N6. Person and account at the edge.** Foundry keeps Account (user id and groups) in the last sidebar section with Support (2).
 
 ## Conflict patterns
