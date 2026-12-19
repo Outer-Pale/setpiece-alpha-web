@@ -1,12 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
+import { createQueryClient } from "./api";
 import { router } from "./router";
 import "./styles/index.css";
 
-// Defaults for now; T3-03 (OP-428) replaces this with createQueryClient.
-const queryClient = new QueryClient();
+// The API layer's retry policy for every query and mutation (OP-428).
+const queryClient = createQueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

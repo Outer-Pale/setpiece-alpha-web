@@ -18,6 +18,12 @@ export const an11Rules = {
   ],
   "no-restricted-imports": [
     "error",
-    { patterns: [{ group: ["openapi-fetch", "openapi-fetch/*"], message }] },
+    {
+      patterns: [
+        { group: ["openapi-fetch", "openapi-fetch/*"], message },
+        // Only the index ("@/api") is public; the client and modules behind it are not (OP-428).
+        { group: ["@/api/*", "**/api/*"], message },
+      ],
+    },
   ],
 };

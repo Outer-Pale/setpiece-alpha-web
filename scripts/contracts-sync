@@ -1,0 +1,17 @@
+#!/bin/sh
+# Vendors sample's contract from Outer-Pale/set-piece-project at one commit and
+# records that commit in contracts/SOURCE (OP-428). Usage: pnpm contracts:sync <sha>
+set -eu
+sha="${1:-}"
+if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+  echo "usage: pnpm contracts:sync <40-character set-piece-project commit SHA>" >&2
+  exit 2
+fi
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$root/contracts/sample"
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+curl -fsSL "https://raw.githubusercontent.com/Outer-Pale/set-piece-project/$sha/contracts/sample/openapi.yaml" -o "$tmp"
+mv "$tmp" "$root/contracts/sample/openapi.yaml"
+printf '%s\n' "$sha" > "$root/contracts/SOURCE"
+echo "contracts/sample/openapi.yaml at $sha"
