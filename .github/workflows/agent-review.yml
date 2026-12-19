@@ -2,11 +2,12 @@ name: agent-review
 
 # Merge gate: main requires this check (OP-454). It passes only when a PR comment by someone with
 # write access has the line "agent-review: clean <head SHA>" for the exact commit this run checks,
-# posted after an independent agent review of that commit. pull_request_target runs main's copy of
-# this file, so a PR can't rewrite its own gate; the job checks out no PR code.
+# posted after an independent agent review of that commit. It runs on pull_request: GitHub blocks
+# pull_request_target on public repositories by default. A PR that changes any workflow can
+# therefore change this gate, so the agent review must look hard at workflow changes.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
