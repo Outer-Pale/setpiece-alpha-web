@@ -58,3 +58,5 @@ catalog:
   # API layer (OP-428). Exact pins from research/R2-typed-client.md.
   openapi-fetch: 0.17.0
   openapi-typescript: 7.13.0
+  # Forms (OP-437): the create and rename dialogs.
+  react-hook-form: ^7.90.0

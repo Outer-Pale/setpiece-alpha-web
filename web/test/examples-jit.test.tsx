@@ -13,6 +13,7 @@ import { words } from "../src/messages/words";
 // layer: the real hooks, the real retry policy and a fake fetch, so the screens
 // are checked against what the layer actually hands them.
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, params, children }: { to: string; params?: { id: string }; children: ReactNode }) => (
     <a href={params ? to.replace("$id", params.id) : to}>{children}</a>
   ),

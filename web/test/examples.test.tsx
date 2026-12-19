@@ -10,9 +10,11 @@ import { words } from "../src/messages/words";
 
 // One test per state of the list and detail pages (design/screens.md), with
 // the API hooks mocked (OP-434 acceptance 1).
-const api = vi.hoisted(() => ({ useExamples: vi.fn(), useExample: vi.fn() }));
+const action = () => ({ isPending: false, error: null, mutate: vi.fn(), retry: vi.fn(), reset: vi.fn() });
+const api = vi.hoisted(() => ({ useExamples: vi.fn(), useExample: vi.fn(), useCreateExample: vi.fn(), useRenameExample: vi.fn(), useDeleteExample: vi.fn() }));
 vi.mock("@/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, params, children }: { to: string; params?: { id: string }; children: ReactNode }) => (
     <a href={params ? to.replace("$id", params.id) : to}>{children}</a>
   ),
@@ -24,7 +26,10 @@ const problem = (status: number, code: string, retryable: boolean) =>
   new ApiError({ kind: "problem", status, code, retryable, problem: { type: "x", title: code, status, code, retryable, instance: "/v1/examples" } });
 const query = (state: object) => ({ isPending: false, isError: false, data: undefined, error: null, refetch, isFetching: false, ...state });
 
-beforeEach(() => refetch.mockReset());
+beforeEach(() => {
+  refetch.mockReset();
+  for (const hook of [api.useCreateExample, api.useRenameExample, api.useDeleteExample]) hook.mockReturnValue(action());
+});
 afterEach(cleanup);
 
 test("list: loading", () => {
@@ -65,7 +70,7 @@ test("list: a 500 with retryable false offers no retry", () => {
   api.useExamples.mockReturnValue(query({ isError: true, error: problem(500, "internal-error", false) }));
   render(<ExamplesPage />);
   expect(screen.getByText(catalogue["internal-error"]!.title)).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("button", { name: words["action.retry"] })).toBeNull();
 });
 
 test("detail: loading", () => {
