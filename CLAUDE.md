@@ -16,6 +16,7 @@ The Setpiece alpha front end: a React and Vite web app and its session helper (F
 - One Linear issue per PR. Title: `<type>(alpha): <what> (OP-NNN)`, the same form in set-piece-project for the T1 issues.
 - Name the sub-issue in a PR title, never a milestone or a parent: a merged PR that names an issue closes it.
 - Claude squash-merges its own PR once CI is green and an agent review is clean.
+- `main` requires the `agent-review` check (Harry, 19 Dec 2026, OP-454). After an independent agent review of the PR's head commit is clean, add the label `agent-review-clean` (`gh api -X POST repos/Outer-Pale/setpiece-alpha-web/issues/<n>/labels -f 'labels[]=agent-review-clean'`) and post the review's result as a comment on the Linear issue. A new push removes the label: review the new head and add it again.
 - What to build comes from, in this order: Harry's words; the spec (https://claude.ai/artifact/CZMCrnPkkzx89gpjKYcTGw); the 18 Dec project review's rulings X-1 to X-13 and its interface contract; the issue's plan; the Linear issue. The archive copies are in OneDrive `Claude/archive/set-piece-project-v1.0/alpha-frontend/`.
 - Charter, register and retro log for the project are in the project memory. Add a dated entry to `retro.md` whenever the process, setup or workflow helps or gets in the way.
 

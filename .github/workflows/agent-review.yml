@@ -1,0 +1,40 @@
+name: agent-review
+
+# Merge gate: main requires this check (OP-454). It passes only while the PR carries the
+# label agent-review-clean, which a thread adds after an independent agent review of the
+# current head commit is clean. New commits remove the label, so the review is redone.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  agent-review:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      ACTION: ${{ github.event.action }}
+      LABEL: agent-review-clean
+    steps:
+      - name: Require a clean agent review of the head commit
+        run: |
+          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          if ! grep -qx "$LABEL" <<<"$labels"; then
+            echo "::error::No clean agent review yet. Review the head commit, then add the label $LABEL."
+            exit 1
+          fi
+          if [ "$ACTION" = synchronize ]; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/$LABEL" >/dev/null
+            echo "::error::New commits since the agent review. Review the new head, then add the label $LABEL again."
+            exit 1
+          fi
+          echo "Agent review is clean for this head commit."
