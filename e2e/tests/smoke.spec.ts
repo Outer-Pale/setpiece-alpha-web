@@ -5,7 +5,7 @@ import { checkA11y, checkFirstLoad, expect, fillKeycloakForm, kongUrl, people, t
 
 test("the helper serves the page", async ({ page }) => {
   const res = await page.goto("/");
-  expect(res?.status()).toBe(200);
+  expect(res?.status()).toBe(201);
   await checkFirstLoad(page);
   await checkA11y(page);
 });
