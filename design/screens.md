@@ -99,7 +99,7 @@ Shows, at `/signed-out`, outside the shell, that the person is signed out and a 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Default | After Sign out, the post-logout redirect from Keycloak | "You are signed out" and "Sign in again" | Sign in again, which goes to `/` | T3-04 |
-| Sign-in failed | (not in the spec's inventory) The callback refused the code or the ID token (400), or Keycloak could not be reached (503). Served by the helper, not the app: a small HTML page with no script (review X-6) | One sentence from catalogue row `sign-in-failed` or `unavailable`, and a link to `/auth/login` | Sign in again | T2-03 |
+| Sign-in failed | (not in the spec's inventory) The callback refused the code or the ID token (400), or Keycloak could not be reached (503). Served by the helper, not the app: a small HTML page with no script (review X-6) | The title and body of catalogue row `sign-in-failed` or `unavailable`, and a link to `/auth/login` | Sign in again | T2-03 |
 
 ## System states
 
