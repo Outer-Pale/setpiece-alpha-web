@@ -23,9 +23,12 @@ function setStalled(next: boolean) {
 
 /**
  * Sends the browser to /auth/login with the current path, once per page load.
- * If the last redirect was under STALL_MS ago, the cookie did not stick
- * (cookies blocked, say), so it stops and shows `sign-in-stalled` instead of
- * looping between Keycloak and the app.
+ * If the last redirect was under STALL_MS ago, sign-in came back and still
+ * got a 401 (the cookie did not stick, or /api refuses the token while
+ * /auth/me accepts the session), so it stops and shows `sign-in-stalled`
+ * instead of looping between Keycloak and the app. The marker is not cleared
+ * on success: it only ages out, so a 401 from /api counts as much as one
+ * from /auth/me.
  */
 export function signInAgain() {
   if (redirecting || stalled) return;
@@ -41,11 +44,6 @@ export function retrySignIn() {
   sessionStorage.removeItem(SIGN_IN_MARKER);
   setStalled(false);
   signInAgain();
-}
-
-/** /auth/me answered 200: the round trip worked, so the guard starts afresh. */
-export function signedIn() {
-  sessionStorage.removeItem(SIGN_IN_MARKER);
 }
 
 export function onApiError(error: unknown) {

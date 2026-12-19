@@ -1,10 +1,10 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMe } from "@/api";
 import { Button } from "@/components/ui/button";
 import { ProblemState } from "@/examples/problem-state";
 import { catalogue } from "@/messages/catalogue";
 import { words } from "@/messages/words";
-import { retrySignIn, signedIn, useSignInStalled } from "./sign-in";
+import { retrySignIn, useSignInStalled } from "./sign-in";
 
 // The page inside the shell renders only once /auth/me says who is signed in,
 // so no /api call starts before the session is known (design/screens.md, Shell:
@@ -13,9 +13,6 @@ import { retrySignIn, signedIn, useSignInStalled } from "./sign-in";
 export function SessionGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const stalled = useSignInStalled();
-  useEffect(() => {
-    if (me.data) signedIn();
-  }, [me.data]);
 
   if (stalled) {
     const message = catalogue["sign-in-stalled"]!;

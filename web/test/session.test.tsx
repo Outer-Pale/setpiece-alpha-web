@@ -198,11 +198,16 @@ test("U6 a 401 40 s after the last redirect redirects again", async () => {
   await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
 });
 
-test("U7 /auth/me 200 removes the redirect marker", async () => {
+test("U7 /auth/me 200 but /api 401 within 30 s of the last redirect: stalled, not a loop", async () => {
   sessionStorage.setItem(SIGN_IN_MARKER, String(Date.now() - 5_000));
-  shell();
-  await screen.findByText("the page");
-  await waitFor(() => expect(sessionStorage.getItem(SIGN_IN_MARKER)).toBeNull());
+  routes[`GET /api/v1/examples/${ID}`] = () => problem(401, "unauthenticated");
+  function Read() {
+    useExample(ID);
+    return <p>the page</p>;
+  }
+  shell(<Read />);
+  expect(await screen.findByText(catalogue["sign-in-stalled"]!.title)).toBeTruthy();
+  expect(assign).not.toHaveBeenCalled();
 });
 
 test("U9 /auth/me 503: the catalogue row, and Try again asks once more", async () => {
