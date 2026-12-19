@@ -80,7 +80,7 @@ jobs:
           done
           echo "health: $status"
           [ "$status" = healthy ] || { docker logs web-session; exit 1; }
-          uid=$(docker top web-session -eo uid | tail -n +2 | sort -u)
+          uid=$(docker top web-session -eo pid,uid | awk 'NR > 1 { print $2 }' | sort -u)
           echo "uid: $uid"
           [ "$uid" = 65532 ] || exit 1
           docker stop --timeout 25 web-session
