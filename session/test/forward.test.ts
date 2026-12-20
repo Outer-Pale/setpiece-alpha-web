@@ -134,7 +134,7 @@ test("status, body, ETag and Location (with /api in front) come back; Set-Cookie
   expect(await res.json()).toEqual({ id: "abc" });
 });
 
-test("Kong's 401 is passed on once, without WWW-Authenticate and with no retry", async () => {
+test("Kong's 401 gets one repeat with a forced token, then is passed on without WWW-Authenticate (OP-436)", async () => {
   kong.answer((_req, res) => {
     res
       .writeHead(401, { "content-type": "application/problem+json", "www-authenticate": 'Bearer realm="setpiece"' })
@@ -144,7 +144,7 @@ test("Kong's 401 is passed on once, without WWW-Authenticate and with no retry",
   expect(res.status).toBe(401);
   expect(res.headers.get("www-authenticate")).toBeNull();
   expect(await res.json()).toEqual({ status: 401, code: "unauthenticated" });
-  expect(kong.seen).toHaveLength(1);
+  expect(kong.seen).toHaveLength(2);
 });
 
 test("Kong's 429 keeps its Retry-After", async () => {

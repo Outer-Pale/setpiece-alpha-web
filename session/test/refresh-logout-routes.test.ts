@@ -32,6 +32,10 @@ async function setup(keycloak: { status: number; body?: unknown }, token: { stat
     if (refused.has(token)) return reply.code(401).header("www-authenticate", 'Bearer realm="setpiece"').type("application/problem+json").send({ status: 401, code: "unauthenticated" });
     return { token };
   });
+  kong.post("/v1/examples", async (request, reply) => {
+    apiCalls.push(String(request.headers.authorization).replace("Bearer ", ""));
+    return reply.code(401).type("application/problem+json").send({ status: 401, code: "unauthenticated" });
+  });
   kong.post("/realms/setpiece/protocol/openid-connect/token", async (request, reply) => {
     calls.push(request.body as string);
     return reply.code(token.status).send(token.body);
@@ -161,4 +165,47 @@ test("/api forward: Keycloak down is unavailable, and the session and cookie sta
   expect(res.json()).toMatchObject({ code: "unavailable", retryable: true });
   expect(res.headers["set-cookie"]).toBeUndefined();
   expect(t.sessions.get(t.session.id)).toBeDefined();
+});
+
+test("/api forward: Kong refusing a token the helper thought valid gets one refresh and one repeat, then 200", async () => {
+  const t = await setup({ status: 204 }, { status: 200, body: { access_token: "access-1", refresh_token: "refresh-1", expires_in: 60 } });
+  t.refused.add("access-0");
+  const res = await t.app.inject({ method: "GET", url: "/api/v1/examples", headers: t.headers });
+  expect(res.statusCode).toBe(200);
+  expect(res.json()).toEqual({ token: "access-1" });
+  expect(t.apiCalls).toEqual(["access-0", "access-1"]);
+  expect(t.calls).toHaveLength(1);
+  expect(res.headers["www-authenticate"]).toBeUndefined();
+});
+
+test("/api forward: Kong refusing the refreshed token too: its 401 reaches the browser, with no second repeat", async () => {
+  const t = await setup({ status: 204 }, { status: 200, body: { access_token: "access-1", refresh_token: "refresh-1", expires_in: 60 } });
+  t.refused.add("access-0").add("access-1");
+  const res = await t.app.inject({ method: "GET", url: "/api/v1/examples", headers: t.headers });
+  expect(res.statusCode).toBe(401);
+  expect(res.json()).toMatchObject({ code: "unauthenticated" });
+  expect(t.apiCalls).toEqual(["access-0", "access-1"]);
+});
+
+test("/api forward: Kong refusing and the refresh refused: 401 with the cookie cleared and the session gone", async () => {
+  const t = await setup({ status: 204 }, { status: 400, body: { error: "invalid_grant" } });
+  t.refused.add("access-0");
+  const res = await t.app.inject({ method: "GET", url: "/api/v1/examples", headers: t.headers });
+  expect(res.statusCode).toBe(401);
+  expect(clearsCookie(res.headers["set-cookie"])).toBe(true);
+  expect(t.sessions.get(t.session.id)).toBeUndefined();
+  expect(t.apiCalls).toEqual(["access-0"]);
+});
+
+test("/api forward: a 401 that isn't Kong's edge refusal (no WWW-Authenticate) is passed on, never repeated", async () => {
+  const t = await setup({ status: 204 }, { status: 200, body: { access_token: "access-1", refresh_token: "refresh-1", expires_in: 60 } });
+  const res = await t.app.inject({
+    method: "POST",
+    url: "/api/v1/examples",
+    headers: { ...t.headers, "content-type": "application/json" },
+    payload: "{}",
+  });
+  expect(res.statusCode).toBe(401);
+  expect(t.apiCalls).toEqual(["access-0"]);
+  expect(t.calls).toHaveLength(0);
 });

@@ -35,6 +35,9 @@ const REQUEST_HEADERS = [
 /** Response headers the web app needs. Set-Cookie, WWW-Authenticate and the rest stay at the helper. */
 const RESPONSE_HEADERS = ["content-type", "etag", "location", "retry-after"];
 
+/** What Kong adds to a 401 when edge-auth refused the token. */
+const EDGE_REFUSAL = 'Bearer realm="setpiece"';
+
 /** The only paths forwarded, as R1's browser contract states them (RFC 10017 6.1.3.6: an allow-list). */
 const ALLOWED_PATH = /^\/v1\/[A-Za-z0-9/_-]*$/;
 
@@ -55,8 +58,9 @@ export function upstreamUrl(kongUrl: string, rawUrl: string): URL | undefined {
 
 /**
  * `/api/*` to Kong with `/api` removed, the person's token added, and method, query and body unchanged (OP-431).
- * No retry: a failure is reported once, and the web app owns retries and idempotency keys. The CSRF check
- * (csrf.ts) runs before this route, so a refused request never reads the session or reaches Kong.
+ * No retry of a failure: it is reported once, and the web app owns retries and idempotency keys. The one repeat is
+ * after Kong refuses the token (OP-436). The CSRF check (csrf.ts) runs before this route, so a refused request
+ * never reads the session or reaches Kong.
  */
 export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): void {
   const { kongUrl, tokenFor, timeoutMs = 17_000 } = options;
@@ -75,16 +79,13 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
         if (token === "lapsed") return sendProblem(reply, 401, "unauthenticated");
         if (token === "unavailable") return sendProblem(reply, 503, "unavailable", { retryable: true });
 
-        const headers: Record<string, string> = { authorization: `Bearer ${token}` };
-        for (const name of REQUEST_HEADERS) {
-          const value = request.headers[name];
-          if (typeof value === "string") headers[name] = value;
-        }
         const path = target.pathname;
-        let status: number;
-        let body: Buffer;
-        let upstream: Headers;
-        try {
+        const send = async (bearer: string) => {
+          const headers: Record<string, string> = { authorization: `Bearer ${bearer}` };
+          for (const name of REQUEST_HEADERS) {
+            const value = request.headers[name];
+            if (typeof value === "string") headers[name] = value;
+          }
           const res = await fetch(target, {
             method: request.method,
             headers,
@@ -92,9 +93,22 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
             redirect: "manual",
             signal: AbortSignal.timeout(timeoutMs),
           });
-          status = res.status;
-          upstream = res.headers;
-          body = Buffer.from(await res.arrayBuffer());
+          return { status: res.status, upstream: res.headers, body: Buffer.from(await res.arrayBuffer()) };
+        };
+        let status: number;
+        let body: Buffer;
+        let upstream: Headers;
+        try {
+          ({ status, upstream, body } = await send(token));
+          // Kong refuses for edge-auth, before any service sees the request, and only that 401 carries this header
+          // (set-piece-project platform/generate/lua/post.lua). Repeating it is safe for every method (T2 review D-4):
+          // one forced refresh, one repeat. A second refusal goes to the browser as Kong sent it.
+          if (status === 401 && upstream.get("www-authenticate") === EDGE_REFUSAL) {
+            const fresh = await tokenFor(request, reply, { force: true });
+            if (fresh === "lapsed") return sendProblem(reply, 401, "unauthenticated");
+            if (fresh === "unavailable") return sendProblem(reply, 503, "unavailable", { retryable: true });
+            ({ status, upstream, body } = await send(fresh));
+          }
         } catch (error) {
           const timedOut = (error as Error).name === "TimeoutError";
           const cause = (error as { cause?: { code?: unknown } }).cause?.code;
