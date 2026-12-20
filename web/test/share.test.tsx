@@ -230,6 +230,8 @@ test("share: the person id error and the done notice appear in live regions that
   press(shareWords["share.submit"]);
   const error = document.getElementById("person-id-error")!;
   expect(error.getAttribute("aria-live")).toBe("polite");
+  // Hidden while empty would take it out of the accessibility tree, the case this avoids (review finding).
+  expect(error.className).not.toMatch(/hidden/);
   expect(error.textContent).toBe("");
   typeId("bob");
   pressInDialog(shareWords["share.submit"]);

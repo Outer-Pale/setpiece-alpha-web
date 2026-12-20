@@ -292,6 +292,8 @@ test("create: the field error appears in a live region that was there before it 
   openCreate();
   const error = document.getElementById("example-name-error")!;
   expect(error.getAttribute("aria-live")).toBe("polite");
+  // Hidden while empty would take it out of the accessibility tree, the case this avoids (review finding).
+  expect(error.className).not.toMatch(/hidden/);
   expect(error.textContent).toBe("");
   submitCreate();
   expect(await screen.findByText(words["field.name.required"])).toBe(error);

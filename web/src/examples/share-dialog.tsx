@@ -177,8 +177,8 @@ export function PersonDialog({
                 setInvalid(false);
               }}
             />
-            {/* Always rendered, so a screen reader announces an error when it appears (OP-444). */}
-            <p id="person-id-error" aria-live="polite" className="text-sm text-destructive empty:hidden">
+            {/* Always rendered and never hidden, so a screen reader announces an error when it appears (OP-444). */}
+            <p id="person-id-error" aria-live="polite" className="text-sm text-destructive">
               {showInvalid ? shareWords["share.invalid"] : null}
             </p>
           </div>

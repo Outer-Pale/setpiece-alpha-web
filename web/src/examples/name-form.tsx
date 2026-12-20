@@ -77,8 +77,8 @@ export function NameForm<Input>({
             },
           })}
         />
-        {/* Always rendered, so a screen reader announces an error when it appears (OP-444). */}
-        <p id="example-name-error" aria-live="polite" className="text-sm text-destructive empty:hidden">
+        {/* Always rendered and never hidden, so a screen reader announces an error when it appears (OP-444). */}
+        <p id="example-name-error" aria-live="polite" className="text-sm text-destructive">
           {fieldError}
         </p>
       </div>
