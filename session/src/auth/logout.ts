@@ -1,6 +1,6 @@
 import type { ChassisLogger } from "@outer-pale/chassis-core";
 import { idHash, type SessionStore } from "../sessions.ts";
-import { TOKEN_TIMEOUT_MS, type Tokens } from "./refresh.ts";
+import type { PostForm, Tokens } from "./refresh.ts";
 
 /** Ends the person's Keycloak session from the helper. True when Keycloak's session is gone. */
 export type EndKeycloakSession = (refreshToken: string) => Promise<boolean>;
@@ -12,23 +12,19 @@ export type EndKeycloakSession = (refreshToken: string) => Promise<boolean>;
  * not signed out.
  */
 export function keycloakEndSession(options: {
-  logoutUrl: string;
+  logoutUrl: URL;
   clientId: string;
   clientSecret: string;
-  fetch?: typeof fetch;
+  post: PostForm;
 }): EndKeycloakSession {
-  const doFetch = options.fetch ?? fetch;
   return async (refreshToken) => {
     try {
-      const response = await doFetch(options.logoutUrl, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: options.clientId, client_secret: options.clientSecret, refresh_token: refreshToken }),
-        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-      });
-      if (response.ok) return true;
-      const body = (await response.json().catch(() => undefined)) as { error?: unknown } | undefined;
-      return response.status === 400 && body?.error === "invalid_grant";
+      const { status, body } = await options.post(
+        options.logoutUrl,
+        new URLSearchParams({ client_id: options.clientId, client_secret: options.clientSecret, refresh_token: refreshToken }),
+      );
+      if (status >= 200 && status < 300) return true;
+      return status === 400 && (body as { error?: unknown } | undefined)?.error === "invalid_grant";
     } catch {
       return false;
     }

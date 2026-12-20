@@ -16,8 +16,9 @@ export type RefreshGrant = (refreshToken: string) => Promise<Omit<Tokens, "expir
 
 /** A token is used only while more than this is left on it: above edge-auth's 5 s clock tolerance. */
 export const MARGIN_MS = 10_000;
-/** The helper gives up on the token endpoint after this; a slow Keycloak is "unavailable", not a lapse. */
-export const TOKEN_TIMEOUT_MS = 5_000;
+
+/** POSTs a form to Keycloak through Kong and parses the JSON answer; rejects when Keycloak can't be reached. */
+export type PostForm = (url: URL, form: URLSearchParams) => Promise<{ status: number; body: unknown }>;
 
 /**
  * Keycloak's refresh grant as a confidential client (R1.2), with the secret in the body as R1 ran it. Keycloak
@@ -25,33 +26,30 @@ export const TOKEN_TIMEOUT_MS = 5_000;
  * failure keeps the session, so a short Keycloak outage doesn't sign everyone out (T2-04 plan, Assessment 3).
  */
 export function keycloakRefreshGrant(options: {
-  tokenUrl: string;
+  tokenUrl: URL;
   clientId: string;
   clientSecret: string;
-  fetch?: typeof fetch;
+  post: PostForm;
 }): RefreshGrant {
-  const doFetch = options.fetch ?? fetch;
   return async (refreshToken) => {
-    let response: Response;
+    let answer: { status: number; body: unknown };
     try {
-      response = await doFetch(options.tokenUrl, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-        body: new URLSearchParams({
+      answer = await options.post(
+        options.tokenUrl,
+        new URLSearchParams({
           grant_type: "refresh_token",
           refresh_token: refreshToken,
           client_id: options.clientId,
           client_secret: options.clientSecret,
         }),
-        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-      });
+      );
     } catch {
       return "unavailable";
     }
-    const body = (await response.json().catch(() => undefined)) as Record<string, unknown> | undefined;
-    if (response.status === 400 && body?.error === "invalid_grant") return "lapsed";
+    const body = answer.body as Record<string, unknown> | undefined;
+    if (answer.status === 400 && body?.error === "invalid_grant") return "lapsed";
     if (
-      !response.ok ||
+      answer.status !== 200 ||
       typeof body?.access_token !== "string" ||
       typeof body.refresh_token !== "string" ||
       typeof body.expires_in !== "number"

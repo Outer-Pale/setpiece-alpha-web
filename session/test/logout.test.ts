@@ -2,7 +2,7 @@ import { createChassisLogger } from "@outer-pale/chassis-core";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, expect, test } from "vitest";
 import { keycloakEndSession, signOut } from "../src/auth/logout.ts";
-import type { Tokens } from "../src/auth/refresh.ts";
+import type { PostForm, Tokens } from "../src/auth/refresh.ts";
 import { memorySessionStore } from "../src/sessions.ts";
 
 /** A fake Keycloak logout endpoint: records each body and answers as told. */
@@ -26,6 +26,12 @@ async function fakeLogoutEndpoint(answer: () => { status: number; body?: unknown
   return { app, bodies, url: `http://127.0.0.1:${port}/logout` };
 }
 
+/** Stands in for the helper's form POST (callback.ts's postForm) in these tests: plain HTTP, rejects on a network failure. */
+const post: PostForm = async (url, form) => {
+  const response = await fetch(url, { method: "POST", body: form });
+  return { status: response.status, body: await response.json().catch(() => undefined) };
+};
+
 const servers: FastifyInstance[] = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => s.close()));
@@ -38,7 +44,7 @@ async function setup(answer: Parameters<typeof fakeLogoutEndpoint>[0]) {
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
   const sessions = memorySessionStore<Tokens>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 });
   const session = sessions.create({ accessToken: "access-0", refreshToken: "refresh-0", expiresAt: Date.now() + 60_000 });
-  const endKeycloakSession = keycloakEndSession({ logoutUrl: endpoint.url, clientId: "setpiece-alpha-web", clientSecret: "s3cret" });
+  const endKeycloakSession = keycloakEndSession({ post, logoutUrl: new URL(endpoint.url), clientId: "setpiece-alpha-web", clientSecret: "s3cret" });
   return { ...endpoint, sessions, session, lines, signOut: signOut({ sessions, endKeycloakSession, logger }) };
 }
 
