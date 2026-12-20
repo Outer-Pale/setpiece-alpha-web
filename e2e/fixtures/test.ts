@@ -20,7 +20,9 @@ export const test = base.extend<Fixtures>({
       made.push(api);
       return api;
     });
-    for (const api of made) await api.dispose();
+    const results = await Promise.allSettled(made.map((api) => api.dispose()));
+    const failed = results.find((r) => r.status === "rejected");
+    if (failed) throw failed.reason;
   },
   personPage: async ({ browser, baseURL }, use) => {
     const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];

@@ -53,19 +53,20 @@ export class Api {
   async deleteExample(id: string): Promise<void> {
     // Read the current version first: a test may have changed the example since it was made.
     const { status, etag } = await this.getExample(id);
+    if (status !== 404) {
+      expect(etag, `no ETag on example ${id}`).toBeTruthy();
+      const res = await this.http.delete(`/v1/examples/${id}`, { headers: { "if-match": etag! } });
+      expect(res.status(), await res.text()).toBe(200);
+    }
     this.made.delete(id);
-    if (status === 404) return;
-    expect(etag, `no ETag on example ${id}`).toBeTruthy();
-    const res = await this.http.delete(`/v1/examples/${id}`, { headers: { "if-match": etag! } });
-    expect(res.status(), await res.text()).toBe(200);
   }
 
-  /** Deletes every example this helper made and is still there, then closes the connection. */
+  /** Tries to delete every example this helper made and is still there, closes the connection, then throws the
+   * first failure, so one failed delete doesn't leave the rest behind. */
   async dispose(): Promise<void> {
-    try {
-      for (const id of [...this.made.keys()]) await this.deleteExample(id);
-    } finally {
-      await this.http.dispose();
-    }
+    const failures: unknown[] = [];
+    for (const id of [...this.made.keys()]) await this.deleteExample(id).catch((e: unknown) => failures.push(e));
+    await this.http.dispose();
+    if (failures.length) throw failures[0];
   }
 }
