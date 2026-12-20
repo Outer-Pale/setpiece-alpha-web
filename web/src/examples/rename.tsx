@@ -16,8 +16,8 @@ type RenameDraft = { name: string; etag: Etag };
 // name is kept as a draft with that ETag, so after a sign-in round trip the
 // dialog opens again as the person left it (AF-02, A8; OP-433).
 //
-// A 412 is the conflict panel (design/flow-conflict.md C1, C2): once the
-// example has been read again it shows the current name and version, and the
+// A 412 is the conflict panel (design/flow-conflict.md C1, C2): with the
+// example read again, it shows the current name and version, and the
 // field, now "Your change", keeps what the person typed. Apply my change sends
 // it again with the current ETag and a new key; Discard my change sends
 // nothing and puts the current name in the field. A 404 goes to the page's
@@ -37,7 +37,7 @@ export function RenameDialog({ example, etag, onFailed }: { example: Example; et
   };
   const rename = useRenameExample(close);
   useReportFailure(rename.error, onFailed, () => sentName.current);
-  const conflict = inConflict(rename.error, opened, etag);
+  const conflict = inConflict(rename.error);
   const action = {
     ...rename,
     mutate: (input: RenameExampleInput) => {

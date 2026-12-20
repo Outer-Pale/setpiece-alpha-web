@@ -31,7 +31,7 @@ export function DeleteDialog({ example, etag, onFailed }: { example: Example; et
     void navigate({ to: "/examples" });
   });
   useReportFailure(remove.error, onFailed);
-  const conflict = inConflict(remove.error, opened, etag);
+  const conflict = inConflict(remove.error);
   const send = (sendWith: Etag) => {
     if (!remove.isPending) setOpened(sendWith);
     remove.mutate({ id: example.id, etag: sendWith });

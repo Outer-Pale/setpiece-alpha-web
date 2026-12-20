@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import type { ApiError, Etag } from "@/api";
+import type { ApiError } from "@/api";
 import { Input } from "@/components/ui/input";
 import { conflictWords } from "@/messages/conflict-words";
 import { clearDraft } from "@/session/drafts";
@@ -9,12 +9,13 @@ import { clearDraft } from "@/session/drafts";
 // rename, delete, share and remove-access dialogs.
 
 /**
- * A change is in conflict once it answered 412 and the read after it has come
- * back: the current ETag is no longer the one the change was sent with. Until
- * then the dialog waits, so the panel never shows the old name as the current one.
+ * A change is in conflict when it answered 412. The mutation's onError reads
+ * the example again and is awaited before the error is set, so by then the
+ * page already shows the current name, version and ETag. A malformed If-Match
+ * is a 412 too, with an unchanged ETag, and is the same branch (flow, "Not branches").
  */
-export function inConflict(error: ApiError | null, sentWith: Etag | null, current: Etag): boolean {
-  return error?.kind === "conflict" && sentWith !== null && current !== sentWith;
+export function inConflict(error: ApiError | null): boolean {
+  return error?.kind === "conflict";
 }
 
 /** What a dialog tells the page when its change failed, so a gone example ends in Deleted (C6, C7). */
