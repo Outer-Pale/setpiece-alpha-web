@@ -100,13 +100,15 @@ test.describe("journey 2: change a record", () => {
     // Every create reaches sample (route.fetch) and then loses its answer (route.abort), until the app has
     // used its own retries (OP-428: at most 3) and offers Try again. Then answers go through.
     const keys: string[] = [];
+    const dropped: number[] = [];
     let drop = true;
     await page.route("**/api/v1/examples", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       keys.push(route.request().headers()["idempotency-key"] ?? "");
       const response = await route.fetch();
       if (drop) {
-        expect(response.status(), "the create did not reach sample").toBe(201);
+        // Asserted after the handler: a throw here would leave the request hanging.
+        dropped.push(response.status());
         return route.abort("connectionreset");
       }
       return route.fulfill({ response });
@@ -117,7 +119,8 @@ test.describe("journey 2: change a record", () => {
     const retry = dialog.getByRole("button", { name: "Try again" });
     await expect(retry).toBeVisible({ timeout: 30_000 });
     await expect(dialog.getByLabel("Name")).toHaveValue(name);
-    expect(keys.length, "the create was not sent").toBeGreaterThan(0);
+    expect(dropped.length, "the create was not sent").toBeGreaterThan(0);
+    expect(dropped, "every dropped create reached sample and was stored").toEqual(dropped.map(() => 201));
 
     drop = false;
     await retry.click();
