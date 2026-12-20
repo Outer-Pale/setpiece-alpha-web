@@ -52,6 +52,16 @@ paths:
               schema:
                 items:
                   properties:
+                    access:
+                      properties:
+                        change:
+                          type: boolean
+                        share:
+                          type: boolean
+                      required:
+                        - change
+                        - share
+                      type: object
                     id:
                       type: string
                     name:
@@ -62,6 +72,7 @@ paths:
                     - id
                     - name
                     - version
+                    - access
                   type: object
                 type: array
           description: Response 200
@@ -156,6 +167,16 @@ paths:
             application/json:
               schema:
                 properties:
+                  access:
+                    properties:
+                      change:
+                        type: boolean
+                      share:
+                        type: boolean
+                    required:
+                      - change
+                      - share
+                    type: object
                   id:
                     type: string
                   name:
@@ -166,6 +187,7 @@ paths:
                   - id
                   - name
                   - version
+                  - access
                 type: object
           description: Response 200
         default:
