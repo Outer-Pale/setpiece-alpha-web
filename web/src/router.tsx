@@ -6,9 +6,11 @@ import { Me } from "./routes/me";
 import { NotFound } from "./routes/not-found";
 import { SignedOut } from "./routes/signed-out";
 import { ShellLayout } from "./shell/shell-layout";
+import { AppError } from "./system/app-error";
 
 // Routes from design/site-map.md. Code-based: six routes need no generated tree.
-const root = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
+// AppError is the top-level error boundary (OP-435).
+const root = createRootRoute({ component: Outlet, notFoundComponent: NotFound, errorComponent: AppError });
 const shell = createRoute({ getParentRoute: () => root, id: "shell", component: ShellLayout });
 
 const routeTree = root.addChildren([

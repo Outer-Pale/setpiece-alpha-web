@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { catalogue } from "../src/messages/catalogue";
 
 // AN-04, AF-05, AF-07: the shell under the strict content policy, in Chromium
 // and Firefox, with no CSP violation. Opening the person menu matters: Radix
@@ -49,7 +50,7 @@ test("the shell renders under script-src 'self' with no CSP violation", async ({
 
   for (const unknown of ["/nope", "/examples/abc/extra", "/me/x"]) {
     await page.goto(unknown);
-    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: catalogue["not-found"]!.title })).toBeVisible();
     await expect(page.getByTestId("person-name")).toBeVisible();
   }
 
