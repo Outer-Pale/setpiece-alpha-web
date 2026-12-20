@@ -23,7 +23,7 @@ interface TokenResponse {
 }
 
 /** POSTs a form and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
-function postForm(url: URL, form: URLSearchParams): Promise<{ status: number; body: unknown }> {
+export function postForm(url: URL, form: URLSearchParams): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
     const body = form.toString();
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;

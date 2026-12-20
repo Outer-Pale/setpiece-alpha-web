@@ -1,5 +1,4 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { TokenFor } from "../api/forward.ts";
 import type { Session, SessionData, SessionStore } from "../sessions.ts";
 
 /** The session cookie: an opaque 256-bit id, never a token (AN-01, R1.5, RFC 10017 6.1.3.2). */
@@ -56,19 +55,4 @@ export function lapsed(reply: FastifyReply): FastifyReply {
     .header("cache-control", "no-store")
     .type("application/problem+json")
     .send({ type: "about:blank", title: "Unauthorized", status: 401, code: "unauthenticated" });
-}
-
-/**
- * The /api forward's token source (D-5): the session's access token, or "lapsed" with the cookie cleared.
- * Refreshing an expired token is OP-436's.
- */
-export function sessionToken(sessions: SessionStore<SessionData>): TokenFor {
-  return async (request, reply) => {
-    const session = sessionFrom(request, sessions);
-    if (session === undefined) {
-      clearSessionCookie(reply);
-      return "lapsed";
-    }
-    return session.data.accessToken;
-  };
 }
