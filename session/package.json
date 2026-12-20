@@ -13,7 +13,8 @@
     "@opentelemetry/api": "catalog:",
     "@outer-pale/chassis-core": "catalog:",
     "fastify": "catalog:",
-    "typebox": "catalog:"
+    "typebox": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@opentelemetry/context-async-hooks": "catalog:",
