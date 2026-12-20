@@ -37,7 +37,8 @@ function useWaiting(error: ApiError): boolean {
   const [waited, setWaited] = useState<ApiError | null>(null);
   useEffect(() => {
     if (!error.retryAfter) return;
-    const timer = setTimeout(() => setWaited(error), error.retryAfter * 1000);
+    // setTimeout fires at once past 2^31-1 ms (about 24.8 days), so cap the wait there.
+    const timer = setTimeout(() => setWaited(error), Math.min(error.retryAfter * 1000, 2 ** 31 - 1));
     return () => clearTimeout(timer);
   }, [error]);
   return Boolean(error.retryAfter) && waited !== error;
