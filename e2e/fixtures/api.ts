@@ -45,6 +45,13 @@ export class Api {
     return example;
   }
 
+  /** The examples this person can read, newest first (the API returns at most 50). */
+  async listExamples(): Promise<Example[]> {
+    const res = await this.http.get("/v1/examples");
+    expect(res.status(), await res.text()).toBe(200);
+    return (await res.json()) as Example[];
+  }
+
   async getExample(id: string): Promise<{ status: number; etag: string | undefined }> {
     const res = await this.http.get(`/v1/examples/${id}`);
     return { status: res.status(), etag: res.headers()["etag"] };
