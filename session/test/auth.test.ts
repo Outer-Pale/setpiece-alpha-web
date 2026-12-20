@@ -226,7 +226,8 @@ test("happy path: the callback stores the tokens, sets only an opaque session co
   expect(header).not.toMatch(/Domain=|Max-Age=|Expires=/i);
   // Not a JWT: no dots, not base64 JSON. A 256-bit random id.
   expect(session).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  expect(Buffer.from(session, "base64url").toString("latin1")).not.toMatch(/^\s*[{[]/);
+  // Random bytes can start with "{" by chance, so ask whether they parse as JSON instead.
+  expect(() => JSON.parse(Buffer.from(session, "base64url").toString("utf8"))).toThrow();
   // The sign-in cookie is cleared.
   expect(setCookies(res).find((c) => c.startsWith(`${SIGN_IN_COOKIE}=`))).toMatch(/Max-Age=0/);
 
