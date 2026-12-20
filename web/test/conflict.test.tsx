@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 const ID = "019b3a1e-0000-7000-8000-000000000001";
 
-let answers: Response[];
+let answers: (Response | Promise<Response>)[];
 let requests: Request[];
 let queryClient: QueryClient;
 
@@ -256,4 +256,27 @@ test("C7: a remove access that finds no example ends in Deleted with no extra re
   inDialog(shareWords["unshare.submit"]);
   await screen.findByRole("heading", { level: 1, name: cw["deleted.heading"] });
   expect(requests.map((r) => r.method)).toEqual(["GET", "DELETE"]);
+});
+
+test("C6: a 404 on the detail read while a rename is under way is Deleted, whichever reaches the page first", async () => {
+  await openDetail();
+  press(words["action.rename"]);
+  fireEvent.change(field(words["field.name"]), { target: { value: "b" } });
+  let answer!: (response: Response) => void;
+  answers.push(new Promise<Response>((resolve) => (answer = resolve)), problem(404, "not-found"));
+  press(words["action.save"]);
+  await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+  await queryClient.refetchQueries({ queryKey: ["examples", "detail", ID] });
+  await screen.findByRole("heading", { level: 1, name: cw["deleted.heading"] });
+  expect(field(cw["deleted.yourText"]).value).toBe("b");
+  answer(problem(412, "precondition-failed"));
+});
+
+test("after a conflict is settled, a later 404 on the page is Example not available, not Deleted", async () => {
+  await staleDelete();
+  press(cw["conflict.keep"]);
+  answers.push(problem(404, "not-found"));
+  await queryClient.refetchQueries({ queryKey: ["examples", "detail", ID] });
+  await screen.findByText(catalogue["not-found-or-no-access"]!.title);
+  expect(screen.queryByRole("heading", { name: cw["deleted.heading"] })).toBeNull();
 });

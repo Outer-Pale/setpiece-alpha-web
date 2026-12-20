@@ -1,7 +1,7 @@
 import { useUnshareExample, type Etag, type Example } from "@/api";
 import { conflictWords } from "@/messages/conflict-words";
 import { shareWords } from "@/messages/share-words";
-import type { OnChangeFailed } from "./conflict";
+import type { ChangeTracker } from "./conflict";
 import { PersonDialog } from "./share-dialog";
 
 // Remove access (design/flow-share.md, U1 to U7; AF-15). The revoke goes to
@@ -12,12 +12,12 @@ export function UnshareDialog({
   example,
   etag,
   onDone,
-  onFailed,
+  tracker,
 }: {
   example: Example;
   etag: Etag;
   onDone: (notice: string) => void;
-  onFailed?: OnChangeFailed;
+  tracker?: ChangeTracker;
 }) {
   return (
     <PersonDialog
@@ -34,7 +34,7 @@ export function UnshareDialog({
       failedText={{ "authz-unavailable": shareWords["unshare.failed"] }}
       conflictBody={conflictWords["conflict.body.unshare"]}
       conflictSubmit={conflictWords["conflict.removeAnyway"]}
-      onFailed={onFailed}
+      tracker={tracker}
     />
   );
 }

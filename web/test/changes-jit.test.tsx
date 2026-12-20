@@ -130,7 +130,8 @@ test("delete: a double-click on Delete sends one DELETE", async () => {
   let answer!: (response: Response) => void;
   answers.push(new Promise<Response>((resolve) => (answer = resolve)));
   confirmDelete();
-  confirmDelete();
+  // The button may already show busy (the page re-renders when a change is sent, OP-440).
+  fireEvent.click(screen.queryAllByRole("button", { name: words["action.delete"] }).at(-1) ?? screen.getByRole("button", { name: words["action.busy"] }));
   await waitFor(() => expect(sent("DELETE")).toHaveLength(1));
   answers.push(json(200, []));
   answer(json(200, { id: ID, version: 2 }));

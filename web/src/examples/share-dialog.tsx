@@ -17,7 +17,7 @@ import { conflictWords } from "@/messages/conflict-words";
 import { shareWords } from "@/messages/share-words";
 import { fill, words } from "@/messages/words";
 import { toPersonId } from "./access";
-import { inConflict, useReportFailure, type OnChangeFailed } from "./conflict";
+import { inConflict, useReportFailure, type ChangeTracker } from "./conflict";
 
 type PersonInput = { id: string; etag: Etag; user: string };
 
@@ -84,7 +84,7 @@ export function PersonDialog({
   failedText,
   conflictBody,
   conflictSubmit,
-  onFailed,
+  tracker,
 }: {
   example: Example;
   etag: Etag;
@@ -104,17 +104,18 @@ export function PersonDialog({
   conflictBody: string;
   /** The flow-conflict button that sends it again. */
   conflictSubmit: string;
-  onFailed?: OnChangeFailed | undefined;
+  tracker?: ChangeTracker | undefined;
 }) {
   const [opened, setOpened] = useState<Etag | null>(null);
   const [typed, setTyped] = useState("");
   const [invalid, setInvalid] = useState(false);
   const action = useAction((_result, input) => {
     setOpened(null);
+    tracker?.closed();
     onDone(fill(done, { id: input.user }));
   });
   const { error } = action;
-  useReportFailure(error, onFailed);
+  useReportFailure(error, tracker);
   const conflict = inConflict(error);
   const failed = error && !badPersonId(error) && !conflict && error.status !== 404 ? error : null;
   const showInvalid = invalid || badPersonId(error);
@@ -124,7 +125,10 @@ export function PersonDialog({
     if (user === undefined || !opened) return;
     // The ETag the dialog was opened with, then the one each attempt was sent with.
     const sendWith = conflict ? etag : opened;
-    if (!action.isPending) setOpened(sendWith);
+    if (!action.isPending) {
+      setOpened(sendWith);
+      tracker?.sent();
+    }
     action.mutate({ id: example.id, etag: sendWith, user });
   };
   return (
@@ -134,6 +138,7 @@ export function PersonDialog({
         action.reset();
         setTyped("");
         setInvalid(false);
+        if (!next) tracker?.closed();
         setOpened(next ? etag : null);
       }}
     >
@@ -201,12 +206,12 @@ export function ShareDialog({
   example,
   etag,
   onDone,
-  onFailed,
+  tracker,
 }: {
   example: Example;
   etag: Etag;
   onDone: (notice: string) => void;
-  onFailed?: OnChangeFailed;
+  tracker?: ChangeTracker;
 }) {
   return (
     <PersonDialog
@@ -227,7 +232,7 @@ export function ShareDialog({
       retryLabel={shareWords["share.retry"]}
       conflictBody={conflictWords["conflict.body.share"]}
       conflictSubmit={conflictWords["conflict.shareAnyway"]}
-      onFailed={onFailed}
+      tracker={tracker}
     />
   );
 }

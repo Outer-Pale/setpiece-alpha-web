@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRenameExample, type Etag, type Example, type RenameExampleInput } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { conflictWords } from "@/messages/conflict-words";
 import { fill, words } from "@/messages/words";
 import { clearDraft, readDraft, writeDraft } from "@/session/drafts";
-import { ConflictNotice, inConflict, useReportFailure, type OnChangeFailed } from "./conflict";
+import { ConflictNotice, inConflict, useReportFailure, type ChangeTracker } from "./conflict";
 import { NameForm } from "./name-form";
 
 type RenameDraft = { name: string; etag: Etag };
@@ -22,27 +22,27 @@ type RenameDraft = { name: string; etag: Etag };
 // it again with the current ETag and a new key; Discard my change sends
 // nothing and puts the current name in the field. A 404 goes to the page's
 // Deleted state with the typed name (C6, C7).
-export function RenameDialog({ example, etag, onFailed }: { example: Example; etag: Etag; onFailed?: OnChangeFailed }) {
+export function RenameDialog({ example, etag, tracker }: { example: Example; etag: Etag; tracker?: ChangeTracker }) {
   const draftKey = `rename:${example.id}`;
   const [restored, setRestored] = useState(() => readDraft<RenameDraft>(draftKey));
   // The ETag the dialog was opened with, then the one each attempt was sent with.
   const [opened, setOpened] = useState<Etag | null>(restored?.etag ?? null);
   // Remounts the form when Discard puts the current name in the field.
   const [round, setRound] = useState(0);
-  const sentName = useRef<string | undefined>(undefined);
   const close = () => {
     clearDraft(draftKey);
     setRestored(undefined);
     setOpened(null);
+    tracker?.closed();
   };
   const rename = useRenameExample(close);
-  useReportFailure(rename.error, onFailed, () => sentName.current);
+  useReportFailure(rename.error, tracker);
   const conflict = inConflict(rename.error);
   const action = {
     ...rename,
     mutate: (input: RenameExampleInput) => {
       if (!rename.isPending) {
-        sentName.current = input.name;
+        tracker?.sent(input.name);
         setOpened(input.etag);
       }
       rename.mutate(input);

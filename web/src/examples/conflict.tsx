@@ -18,16 +18,24 @@ export function inConflict(error: ApiError | null): boolean {
   return error?.kind === "conflict";
 }
 
-/** What a dialog tells the page when its change failed, so a gone example ends in Deleted (C6, C7). */
-export type OnChangeFailed = (error: ApiError, yourText?: string) => void;
+/**
+ * What a change dialog tells the page, so a gone example ends in Deleted (C6,
+ * C7). `sent` comes before the call, so the page already knows a change is
+ * under way when the read after a 412 answers 404: that read can reach the page
+ * before the dialog sees the 412, and the page then unmounts the dialog.
+ * `closed` ends it, so a later 404 on the page is "Example not available" again.
+ */
+export type ChangeTracker = {
+  sent: (yourText?: string) => void;
+  closed: () => void;
+  failed: (error: ApiError) => void;
+};
 
-/** Calls `onFailed`, if given, once for each new error of a change. */
-export function useReportFailure(error: ApiError | null, onFailed: OnChangeFailed | undefined, yourText?: () => string | undefined) {
+/** Tells the tracker, if given, of each new error of a change. */
+export function useReportFailure(error: ApiError | null, tracker: ChangeTracker | undefined) {
   useEffect(() => {
-    if (error) onFailed?.(error, yourText?.());
-    // yourText is read when the error arrives; a new function each render is not a new error.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, onFailed]);
+    if (error) tracker?.failed(error);
+  }, [error, tracker]);
 }
 
 /** The conflict panel's heading and body (C1 to C5). Flow words win over the catalogue row. */

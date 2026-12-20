@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { conflictWords } from "@/messages/conflict-words";
 import { fill, words } from "@/messages/words";
-import { inConflict, useReportFailure, type OnChangeFailed } from "./conflict";
+import { inConflict, useReportFailure, type ChangeTracker } from "./conflict";
 import { ProblemState } from "./problem-state";
 
 // Delete confirmation (design/screens.md, AF-13): confirm, saving, failed.
@@ -22,18 +22,23 @@ import { ProblemState } from "./problem-state";
 // A 412 asks again with the current name and version (design/flow-conflict.md
 // C3): Delete anyway sends the current ETag with a new key, Keep it closes the
 // dialog on the example as it is now. A 404 goes to the page's Deleted state (C6, C7).
-export function DeleteDialog({ example, etag, onFailed }: { example: Example; etag: Etag; onFailed?: OnChangeFailed }) {
+export function DeleteDialog({ example, etag, tracker }: { example: Example; etag: Etag; tracker?: ChangeTracker }) {
   const navigate = useNavigate();
   // The ETag the dialog was opened with, then the one each attempt was sent with.
   const [opened, setOpened] = useState<Etag | null>(null);
   const remove = useDeleteExample(() => {
+    // No tracker.closed(): the page is leaving, and a render now would read
+    // the deleted example again.
     setOpened(null);
     void navigate({ to: "/examples" });
   });
-  useReportFailure(remove.error, onFailed);
+  useReportFailure(remove.error, tracker);
   const conflict = inConflict(remove.error);
   const send = (sendWith: Etag) => {
-    if (!remove.isPending) setOpened(sendWith);
+    if (!remove.isPending) {
+      setOpened(sendWith);
+      tracker?.sent();
+    }
     remove.mutate({ id: example.id, etag: sendWith });
   };
   const failed = remove.error && remove.error.kind !== "conflict" && remove.error.status !== 404 ? remove.error : null;
@@ -42,6 +47,7 @@ export function DeleteDialog({ example, etag, onFailed }: { example: Example; et
       open={opened !== null}
       onOpenChange={(next) => {
         if (next) remove.reset();
+        else tracker?.closed();
         setOpened(next ? etag : null);
       }}
     >
