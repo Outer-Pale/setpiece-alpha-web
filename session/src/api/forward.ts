@@ -35,7 +35,7 @@ const REQUEST_HEADERS = [
   "tracestate",
 ];
 
-/** Response headers the web app needs. Set-Cookie, WWW-Authenticate and the rest stay at the helper. */
+/** Response headers the web app needs. Set-Cookie, WWW-Authenticate, Cache-Control and the rest stay at the helper. */
 const RESPONSE_HEADERS = ["content-type", "etag", "location", "retry-after"];
 
 /** What Kong adds to a 401 when edge-auth refused the token. */
@@ -76,6 +76,8 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
       url: "/api/*",
       exposeHeadRoute: false,
       handler: async (request, reply) => {
+        // A person's data, so the browser keeps none of it, whatever Kong says (OP-439).
+        reply.header("cache-control", "no-store");
         const target = upstreamUrl(kongUrl, request.raw.url ?? "");
         if (target === undefined) return sendProblem(reply, 404, "not-found");
         const token = await tokenFor(request, reply);
