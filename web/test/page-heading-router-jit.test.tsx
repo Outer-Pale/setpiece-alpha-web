@@ -17,7 +17,8 @@ import { fill, words } from "../src/messages/words";
 // StrictMode in main.tsx). The heading reads window.location, so these check the
 // history is already updated when the new page's heading mounts, and that focus
 // moves on return to an earlier page, after a heading that waits on a read, and when only the
-// route's params change.
+// route's params change. Navigations run inside act, which commits the router's
+// transition at once; page-heading-race.test.tsx covers the gap act hides.
 const title = (page: string) => fill(words["page.title"], { page });
 const h1 = (name: string) => screen.findByRole("heading", { level: 1, name });
 

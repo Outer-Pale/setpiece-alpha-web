@@ -16,13 +16,15 @@ export function PageHeading({ children, className = "text-lg font-medium" }: { c
   useEffect(() => {
     document.title = fill(words["page.title"], { page: children });
   }, [children]);
-  // Read on every render: going from one example to another keeps this
-  // heading mounted, and only the path says the route changed.
-  const path = window.location.pathname;
+  // Checked when the heading mounts or its text changes (going from one
+  // example to another keeps it mounted), never on a plain re-render: the
+  // router pushes the new URL before it swaps the page, and the outgoing page
+  // may re-render in between (Create's list refetch) and must not take focus.
   useEffect(() => {
+    const path = window.location.pathname;
     if (shownPath !== undefined && shownPath !== path) ref.current?.focus();
     shownPath = path;
-  }, [path]);
+  }, [children]);
   return (
     <h1 ref={ref} tabIndex={-1} className={`${className} outline-none`}>
       {children}
