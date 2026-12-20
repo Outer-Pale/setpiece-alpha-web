@@ -286,3 +286,13 @@ test("delete: a failure shows its row, and Try again sends the same key", async 
   expect(new Set(keys("DELETE")).size).toBe(1);
   expect(keys("DELETE")).toHaveLength(5);
 });
+
+// OP-444: a live region added together with its text is often not read out, so it is in the dialog first.
+test("create: the field error appears in a live region that was there before it (OP-444)", async () => {
+  openCreate();
+  const error = document.getElementById("example-name-error")!;
+  expect(error.getAttribute("aria-live")).toBe("polite");
+  expect(error.textContent).toBe("");
+  submitCreate();
+  expect(await screen.findByText(words["field.name.required"])).toBe(error);
+});

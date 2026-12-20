@@ -76,7 +76,8 @@ export function ExamplePage({ id }: { id: string }) {
           {access.share && <UnshareDialog example={data} etag={etag} onDone={setNotice} tracker={tracker} />}
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {/* Always rendered, so the notice is announced when it appears (OP-444). */}
+      <p role="status">{notice}</p>
     </>
   );
 }

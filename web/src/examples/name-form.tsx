@@ -77,11 +77,10 @@ export function NameForm<Input>({
             },
           })}
         />
-        {fieldError && (
-          <p id="example-name-error" className="text-sm text-destructive">
-            {fieldError}
-          </p>
-        )}
+        {/* Always rendered, so a screen reader announces an error when it appears (OP-444). */}
+        <p id="example-name-error" aria-live="polite" className="text-sm text-destructive empty:hidden">
+          {fieldError}
+        </p>
       </div>
       {error && !onName && error.kind !== "conflict" && error.status !== 404 && <ProblemState error={error} onRetry={action.retry} />}
       <DialogFooter>
