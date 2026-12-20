@@ -4,7 +4,7 @@ What the person reads for every Problem code and state the stack can send, and w
 
 ## How to read it
 
-- **Columns.** `key` is a Problem `code`, a status row (`status:429`, `status:4xx`, `status:5xx`), or a state the app finds itself (`no-connection`, `not-found-or-no-access`, `sign-in-stalled`). `source` says who sends it. `action` is one of `retry`, `sign-in`, `go-back`, `report`, `none`. `input kept` says whether a form's typed text survives.
+- **Columns.** `key` is a Problem `code`, a status row (`status:429`, `status:4xx`, `status:5xx`), or a state the app finds itself (`no-connection`, `not-found-or-no-access`, `sign-in-stalled`, `app-error`). `source` says who sends it. `action` is one of `retry`, `sign-in`, `go-back`, `report`, `none`. `input kept` says whether a form's typed text survives.
 - **Picking a row.** By the answer's `code` (an underscore read as a hyphen); if no row has that code, or the answer is not a Problem, by `status:<nnn>`; then by `status:4xx` or `status:5xx`. With no answer at all, `no-connection`.
 - **Reads.** A 400, 403 or 404 on a read of one example uses `not-found-or-no-access`, whatever the code, after one request and no retry (A6, AF-24; review X-13). A 404 on a change is the flow's Deleted state (`design/flow-conflict.md`). So `forbidden` is for a refused change, a refused list read or create, and the helper's CSRF or Origin check; `not-found` is for unknown paths and the helper's 404.
 - **Retry.** The action column suggests what to do; it never turns on a Retry button by itself. Retry on screen follows the answer's `retryable` (T3-03's `canRetry`). No row says `retry`, or "try again", when any source of its code sends `retryable: false`. An answer that is not a Problem with status 429, 502, 503 or 504, or no answer at all, counts as retryable.
@@ -52,6 +52,7 @@ What the person reads for every Problem code and state the stack can send, and w
 | request-header-fields-too-large | 431 | Kong | That didn't work | This is a fault in the app, not something you did. Copy the details below into a bug report. | report | yes |
 | status:4xx | other 4xx | any, including http-NNN | That didn't work | This is a fault in the app, not something you did. Copy the details below into a bug report. | report | yes |
 | no-connection | none | browser | Can't reach Setpiece | Check your connection, then try again. Anything you typed is kept. | retry | yes |
+| app-error | none | web app (T3-09 error boundary) | That didn't work | This is a fault in the app, not something you did. Copy the details below into a bug report. | report | no |
 
 ## Codes left out
 
@@ -99,3 +100,4 @@ Read at set-piece-project `cefd8de` (`contracts/SOURCE`) and the chassis `0.12.1
 | request-header-fields-too-large | Kong `pre.lua:37` |
 | status:4xx | chassis-http `error-handler.js:103` (`http-<status>`), or any 4xx with no row |
 | no-connection | the browser's fetch fails before any answer |
+| app-error | a screen throws while it renders; the app's top-level error boundary (T3-09) shows it with the build stamp, and the failed call's row instead when the error is one |

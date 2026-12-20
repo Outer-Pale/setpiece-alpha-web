@@ -29,5 +29,9 @@ export PUBLIC_URL=${PUBLIC_URL:-https://localhost:$KONG_PUBLISH_PORT}
 # The web app's build stamp (AF-07).
 COMMIT=$(git rev-parse --short HEAD)
 export COMMIT
-docker compose -f compose.alpha.yaml up -d --build --wait --wait-timeout 120 session
+# Compose builds through buildx bake, which refuses to read the token file outside the build context unless
+# granted (newer buildx, as on GitHub's runners: 'pass "--allow=fs.read=..."'). Compose has no flag to pass
+# the grant, so the check is turned off for this one build; the file is only mounted as a build secret.
+BUILDX_BAKE_ENTITLEMENTS_FS=0 \
+  docker compose -f compose.alpha.yaml up -d --build --wait --wait-timeout 120 session
 echo "The alpha is at http://localhost:4000/"

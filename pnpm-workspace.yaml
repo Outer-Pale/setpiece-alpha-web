@@ -26,6 +26,7 @@ catalog:
   "@outer-pale/chassis-testing": 0.12.1
   "@outer-pale/chassis-tsconfig": 0.12.1
   "@outer-pale/chassis-eslint-config": 0.12.1
+  "@axe-core/playwright": 4.14.1
   "@eslint/js": ^10.0.0
   "@fastify/otel": 1.0.2
   # Serves web/dist (OP-432).

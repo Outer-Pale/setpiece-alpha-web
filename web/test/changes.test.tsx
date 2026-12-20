@@ -238,6 +238,20 @@ test("rename: a failure keeps the typed name, and Try again sends the same key a
   expect(new Set(patches.map((r) => r.headers.get("if-match")))).toEqual(new Set(['"1"']));
 });
 
+test("rename with OpenFGA down (A7): 'Temporarily unavailable' with Try again, the typed name kept, and Try again succeeds", async () => {
+  await openDetail();
+  press(words["action.rename"]);
+  answers.push(...Array.from({ length: 4 }, () => problem(503, "authz-unavailable", true)));
+  type("typed while OpenFGA was down");
+  press(words["action.save"]);
+  expect(await screen.findByText(catalogue["authz-unavailable"]!.body)).toBeTruthy();
+  expect(screen.getByText("Temporarily unavailable")).toBeTruthy();
+  expect(nameField().value).toBe("typed while OpenFGA was down");
+  answers.push(example("typed while OpenFGA was down", 2), example("typed while OpenFGA was down", 2));
+  press(words["action.retry"]);
+  await screen.findByRole("heading", { level: 1, name: "typed while OpenFGA was down" });
+});
+
 test("delete: the confirmation names the example; Delete sends If-Match and a key, then goes to the list", async () => {
   await openDetail();
   press(words["action.delete"]);

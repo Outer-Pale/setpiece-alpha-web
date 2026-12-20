@@ -70,7 +70,6 @@ function openCreate() {
   press(words["action.create"]);
 }
 const submitCreate = () => fireEvent.click(screen.getAllByRole("button", { name: words["action.create"] }).at(-1)!);
-const confirmDelete = () => fireEvent.click(screen.getAllByRole("button", { name: words["action.delete"] }).at(-1)!);
 
 async function openDetail() {
   answers.push(example("a", 1));
