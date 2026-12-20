@@ -92,11 +92,10 @@ jobs:
         run: docker build -f session/Dockerfile --secret id=npm,env=NPM_TOKEN --build-arg COMMIT="${GITHUB_SHA::7}" -t web-session:ci .
       - name: The image reports healthy, runs as uid 65532 and drains to exit 0
         run: |
-          # OP-430: stand-ins for the files compose.alpha.yaml mounts (the client secret, Kong's CA, tenants.yaml).
+          # OP-430: stand-ins for the files compose.alpha.yaml mounts (the client secret and tenants.yaml).
           # Nothing here signs in, so their contents only have to be readable.
           mkdir -p run-secrets
           printf 'ci-client-secret' > run-secrets/keycloak_alpha_web_secret
-          printf 'ci stand-in for the Kong CA' > run-secrets/kong_tls.crt
           printf 'tenants:\n  - alias: dev\n    name: Development\n' > tenants.yaml
           chmod 0444 run-secrets/* tenants.yaml
           docker run -d --name web-session --read-only --cap-drop ALL -p 127.0.0.1:4000:8080 \

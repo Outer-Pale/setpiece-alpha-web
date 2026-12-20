@@ -18,6 +18,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
+      # Node trusts Kong's certificate (it names kong since OP-422) for the /api forward's fetch (OP-431).
+      NODE_EXTRA_CA_CERTS: /run/secrets/chassis/kong_tls.crt
       # The browser's Keycloak origin, as scripts/alpha-up sets it for the platform (the issuer's origin).
       PUBLIC_URL: ${PUBLIC_URL:-https://localhost:8443}
     volumes:

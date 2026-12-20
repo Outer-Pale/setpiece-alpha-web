@@ -63,6 +63,7 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
       clientId: CLIENT_ID,
       tenantsFile,
     },
+    tokenFor: async () => "lapsed",
     secret: (name) => {
       if (name === "keycloak_alpha_web_secret") return "client-secret-for-tests";
       throw new Error(`no secret ${name}`);

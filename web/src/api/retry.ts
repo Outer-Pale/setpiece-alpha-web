@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "./problem";
 
 // The one retry policy for queries and mutations (AF-22, AF-24): retry when the
@@ -23,9 +23,14 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 
 export const retryDelay = (failureCount: number): number => Math.min(500 * 2 ** failureCount, 4000);
 
-export function createQueryClient(options: { retryDelay?: (failureCount: number) => number } = {}): QueryClient {
+/** `onError` sees every failed query and mutation once; main.tsx passes the session's 401 rule (review R-12). */
+export function createQueryClient(
+  options: { retryDelay?: (failureCount: number) => number; onError?: (error: unknown) => void } = {},
+): QueryClient {
   const delay = options.retryDelay ?? retryDelay;
+  const onError = options.onError;
   return new QueryClient({
+    ...(onError && { queryCache: new QueryCache({ onError }), mutationCache: new MutationCache({ onError }) }),
     defaultOptions: {
       queries: { retry: shouldRetry, retryDelay: delay },
       mutations: { retry: shouldRetry, retryDelay: delay },

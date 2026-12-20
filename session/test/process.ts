@@ -53,7 +53,6 @@ export async function waitReady(port: number, timeoutMs = 10_000): Promise<void>
 export function startFiles(): Record<string, string> {
   const dir = mkdtempSync(join(tmpdir(), "web-session-"));
   writeFileSync(join(dir, "keycloak_alpha_web_secret"), "test-client-secret");
-  writeFileSync(join(dir, "kong_tls.crt"), "not a certificate: tests use http");
   writeFileSync(join(dir, "tenants.yaml"), "tenants:\n  - alias: dev\n    name: Development\n");
   return { TEST_SECRETS_ROOT: dir, TENANTS_FILE: join(dir, "tenants.yaml") };
 }

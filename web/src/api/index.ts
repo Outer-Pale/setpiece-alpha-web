@@ -2,6 +2,7 @@
 export { ApiError, type ApiErrorKind, type Problem } from "./problem";
 export type { Etag, WithEtag } from "./etag";
 export { createQueryClient } from "./retry";
+export { signOutKey, useMe, useSignOut, type Me } from "./session";
 export {
   useCreateExample,
   useDeleteExample,

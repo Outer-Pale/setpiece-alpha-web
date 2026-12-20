@@ -5,16 +5,16 @@ export const Config = Type.Object({
   /** 8080 in the container, published as 127.0.0.1:4000:8080. chassis-core's health.js probes the same PORT. */
   port: Type.Integer({ minimum: 0, maximum: 65535, default: 8080 }),
   host: Type.String({ minLength: 1, default: "0.0.0.0" }),
+  /** The helper's own origin as the browser sees it (ORIGIN): the Origin every fetch but GET must carry (AN-02). */
+  origin: Type.String({ pattern: "^https?://[^/]+$", default: "http://localhost:4000" }),
+  /** Kong on the edge network (KONG_URL), where /api goes (R1.4). Its CA comes from NODE_EXTRA_CA_CERTS. */
+  kongUrl: Type.String({ pattern: "^https?://[^/]+$", default: "https://kong:8443" }),
   logLevel: Type.Union(
     ["fatal", "error", "warn", "info", "debug", "trace"].map((l) => Type.Literal(l)),
     { default: "info" },
   ),
   /** The browser's Keycloak origin, through Kong's published port; also the origin of every token's `iss` (R1.4). */
   publicUrl: Type.String({ minLength: 1, default: "https://localhost:8443" }),
-  /** Kong by name on the edge network: the helper's own calls (token endpoint, API) go here (R1.4). */
-  kongUrl: Type.String({ minLength: 1, default: "https://kong:8443" }),
-  /** The helper's own origin, as the browser sees it: the redirect URI's origin (OP-415's ALPHA_WEB_ORIGIN). */
-  origin: Type.String({ minLength: 1, default: "http://localhost:4000" }),
   /** The helper's confidential client in the test realm (OP-415). */
   clientId: Type.String({ minLength: 1, default: "setpiece-alpha-web" }),
   /** set-piece-project's deploy/tenants.yaml: maps the organisation claim's alias to its name (AF-04, OP-415). */
@@ -25,8 +25,5 @@ export type Settings = Static<typeof Config>;
 
 export const CONFIG_FILE = new URL("../config/config.yaml", import.meta.url).pathname;
 
-/**
- * The secret files the helper reads, each from /run/secrets/chassis/<name> (ADR 0013): the client secret
- * (set-piece-project's secrets-init writes it, OP-415) and Kong's certificate, the CA for calls to Kong.
- */
-export const SECRETS: readonly string[] = ["keycloak_alpha_web_secret", "kong_tls.crt"];
+/** The secret files the helper reads, each from /run/secrets/chassis/<name> (ADR 0013): the client secret (OP-415). */
+export const SECRETS: readonly string[] = ["keycloak_alpha_web_secret"];

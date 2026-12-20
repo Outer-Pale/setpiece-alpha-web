@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createChassisLogger, createLifecycle } from "@outer-pale/chassis-core";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
-import { SESSION_COOKIE, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
+import { SESSION_COOKIE, sessionToken, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
 import type { Settings } from "../src/config.ts";
 import { registerRoutes } from "../src/routes.ts";
 import { buildApp } from "../src/server.ts";
@@ -19,6 +19,8 @@ const ISSUER = `${PUBLIC_URL}/realms/setpiece`;
 const ORIGIN = "http://localhost:4000";
 const CLIENT_ID = "setpiece-alpha-web";
 const CLIENT_SECRET = "client-secret-for-tests";
+/** OP-431's check: every fetch to /auth/me carries the CSRF header. */
+const CSRF = { "x-setpiece-csrf": "1" };
 const PERSON = "8baad7d9-1111-4222-8333-944455556666";
 
 interface Grant {
@@ -109,6 +111,7 @@ async function helper(): Promise<FastifyInstance> {
     logger,
     sessions,
     settings,
+    tokenFor: async () => "lapsed",
     secret: (name) => {
       if (name === "keycloak_alpha_web_secret") return CLIENT_SECRET;
       throw new Error(`no secret ${name}`);
@@ -244,7 +247,7 @@ test("happy path: the callback stores the tokens, sets only an opaque session co
 
 test("/auth/me answers the person from the session, and 401 unauthenticated without one", async () => {
   const { session } = await signIn();
-  const me = await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: `${SESSION_COOKIE}=${session}` } });
+  const me = await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: `${SESSION_COOKIE}=${session}`, ...CSRF } });
   expect(me.statusCode).toBe(200);
   expect(me.headers["cache-control"]).toBe("no-store");
   expect(me.json()).toEqual({
@@ -255,7 +258,7 @@ test("/auth/me answers the person from the session, and 401 unauthenticated with
   });
   expect(me.body).not.toContain("eyJ");
 
-  for (const headers of [{}, { cookie: `${SESSION_COOKIE}=not-a-session` }]) {
+  for (const headers of [CSRF, { cookie: `${SESSION_COOKIE}=not-a-session`, ...CSRF }]) {
     const none = await app.inject({ method: "GET", url: "/auth/me", headers });
     expect(none.statusCode).toBe(401);
     expect(none.headers["content-type"]).toMatch(/^application\/problem\+json/);
@@ -268,7 +271,7 @@ test("/auth/me falls back to the alias, and to null for a missing name, email or
   const l = await login(undefined, (nonce) => ({ ...goodClaims(nonce), name: undefined, email: undefined, organization: { other: {} } }));
   const res = await callback(l.state, l.code, l.signIn);
   const session = cookieValue(res, SESSION_COOKIE);
-  const me = await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: `${SESSION_COOKIE}=${session}` } });
+  const me = await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: `${SESSION_COOKIE}=${session}`, ...CSRF } });
   expect(me.json()).toEqual({ personId: PERSON, name: null, email: null, organisation: "other" });
 
   const l2 = await login(undefined, (nonce) => ({ ...goodClaims(nonce), organization: undefined }));
@@ -276,7 +279,7 @@ test("/auth/me falls back to the alias, and to null for a missing name, email or
   const me2 = await app.inject({
     method: "GET",
     url: "/auth/me",
-    headers: { cookie: `${SESSION_COOKIE}=${cookieValue(res2, SESSION_COOKIE)}` },
+    headers: { cookie: `${SESSION_COOKIE}=${cookieValue(res2, SESSION_COOKIE)}`, ...CSRF },
   });
   expect(me2.json()).toMatchObject({ organisation: null });
 });
@@ -412,4 +415,16 @@ test("the callback's log line has no code or state, and no log line holds a toke
   expect(logged).not.toContain(l.code);
   expect(logged).not.toContain(l.state);
   expect(logged).not.toContain("eyJ");
+});
+
+test("the /api forward's token source gives the session's access token, or lapsed with the cookie cleared", async () => {
+  const { session } = await signIn();
+  const tokenFor = sessionToken(sessions);
+  const headers: Record<string, unknown> = {};
+  const reply = { header: (name: string, value: string) => (headers[name] = value) } as never;
+  const request = (cookie: string) => ({ headers: { cookie } }) as never;
+  expect(await tokenFor(request(`${SESSION_COOKIE}=${session}`), reply)).toBe(sessions.get(session ?? "")?.data.accessToken);
+  expect(headers["set-cookie"]).toBeUndefined();
+  expect(await tokenFor(request(`${SESSION_COOKIE}=gone`), reply)).toBe("lapsed");
+  expect(headers["set-cookie"]).toMatch(/Max-Age=0/);
 });

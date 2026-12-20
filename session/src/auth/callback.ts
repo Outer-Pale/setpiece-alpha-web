@@ -22,8 +22,8 @@ interface TokenResponse {
   expires_in: number;
 }
 
-/** POSTs a form and parses the JSON answer. Kong's own certificate is the only CA trusted on https (R1.4). */
-function postForm(url: URL, form: URLSearchParams, ca: string | undefined): Promise<{ status: number; body: unknown }> {
+/** POSTs a form and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
+function postForm(url: URL, form: URLSearchParams): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
     const body = form.toString();
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -33,7 +33,6 @@ function postForm(url: URL, form: URLSearchParams, ca: string | undefined): Prom
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "content-length": Buffer.byteLength(body) },
         timeout: TOKEN_TIMEOUT_MS,
-        ...(ca === undefined ? {} : { ca }),
       },
       (res) => {
         let text = "";
@@ -135,7 +134,6 @@ export function callbackRoute(
 ): void {
   const { publicUrl, kongUrl, origin, clientId } = context.settings;
   const tokenUrl = new URL(`${kongUrl}/realms/setpiece/protocol/openid-connect/token`);
-  const ca = tokenUrl.protocol === "https:" ? context.secret("kong_tls.crt") : undefined;
   const clientSecret = context.secret("keycloak_alpha_web_secret");
   const issuer = `${publicUrl}/realms/setpiece`;
 
@@ -148,7 +146,7 @@ export function callbackRoute(
       client_secret: clientSecret,
       code_verifier: signIn.verifier,
     });
-    const { status, body } = await postForm(tokenUrl, form, ca);
+    const { status, body } = await postForm(tokenUrl, form);
     if (status >= 500 || status === 0) throw new Unavailable(`token endpoint ${status}`);
     if (status !== 200 || !isTokenResponse(body)) throw new Refused(`token endpoint ${status}`);
     const claims = checkIdToken(body.id_token, { issuer, clientId, nonce: signIn.nonce, now: Date.now() });

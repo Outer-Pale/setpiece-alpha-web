@@ -31,11 +31,14 @@ export function NameForm<Input>({
   submitLabel,
   action,
   toInput,
+  onNameChange,
 }: {
   defaultName: string;
   submitLabel: string;
   action: NameAction<Input>;
   toInput: (name: string) => Input;
+  /** Each change to the typed name, for the dialog's draft (OP-433). */
+  onNameChange?: (name: string) => void;
 }) {
   const form = useForm<{ name: string }>({ defaultValues: { name: defaultName } });
   const { error } = action;
@@ -58,6 +61,7 @@ export function NameForm<Input>({
           aria-invalid={fieldError ? true : undefined}
           aria-describedby={fieldError ? "example-name-error" : undefined}
           {...form.register("name", {
+            onChange: (event: { target: { value: string } }) => onNameChange?.(event.target.value),
             // JSON Schema counts code points, not UTF-16 units as maxLength would.
             validate: (name) => {
               const length = [...name].length;

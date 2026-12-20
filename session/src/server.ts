@@ -14,6 +14,7 @@ import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } 
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { securityHeaders } from "./headers.ts";
 import { healthRoutes } from "./health.ts";
+import { sessionToken } from "./auth/cookie.ts";
 import { registerRoutes, type RouteContext } from "./routes.ts";
 import { memorySessionStore, type SessionData } from "./sessions.ts";
 import { serveWeb, WEB_ROOT } from "./static.ts";
@@ -102,11 +103,13 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   installReporter(logger);
   const app = await buildApp(logger, sharedLifecycle);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
+  const sessions = memorySessionStore<SessionData>({ logger });
   const context: RouteContext = {
     logger,
     settings,
-    sessions: memorySessionStore<SessionData>({ logger }),
+    sessions,
     secret: (name) => config.secret(name),
+    tokenFor: sessionToken(sessions),
   };
   registerRoutes(app, context);
   options.routes?.(app, context);
