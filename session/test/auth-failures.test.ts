@@ -52,7 +52,7 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
   const a = await buildApp(logger, createLifecycle());
   registerRoutes(a, {
     logger,
-    sessions: memorySessionStore<SessionData>({ logger }),
+    sessions: memorySessionStore<SessionData>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 }),
     settings: {
       port: 0,
       host: "127.0.0.1",
@@ -62,6 +62,8 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
       origin: ORIGIN,
       clientId: CLIENT_ID,
       tenantsFile,
+      sessionIdleSeconds: 1800,
+      sessionMaxSeconds: 36000,
     },
     tokenFor: async () => "lapsed",
     secret: (name) => {

@@ -14,7 +14,7 @@ import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } 
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { securityHeaders } from "./headers.ts";
 import { healthRoutes } from "./health.ts";
-import { sessionToken } from "./auth/cookie.ts";
+import { tokenForRequest } from "./auth/refresh.ts";
 import { registerRoutes, type RouteContext } from "./routes.ts";
 import { memorySessionStore, type SessionData } from "./sessions.ts";
 import { serveWeb, WEB_ROOT } from "./static.ts";
@@ -103,18 +103,20 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   installReporter(logger);
   const app = await buildApp(logger, sharedLifecycle);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
-  const sessions = memorySessionStore<SessionData>({ logger });
-  const context: RouteContext = {
+  const sessions = memorySessionStore<SessionData>({
     logger,
-    settings,
-    sessions,
-    secret: (name) => config.secret(name),
-    tokenFor: sessionToken(sessions),
-  };
+    idleMs: settings.sessionIdleSeconds * 1000,
+    absoluteMs: settings.sessionMaxSeconds * 1000,
+  });
+  const shared = { logger, settings, sessions, secret: (name: string) => config.secret(name) };
+  const context: RouteContext = { ...shared, tokenFor: tokenForRequest(shared) };
   registerRoutes(app, context);
   options.routes?.(app, context);
   await serveWeb(app, WEB_ROOT);
-  sharedLifecycle.registerDrainer(() => drain(app));
+  sharedLifecycle.registerDrainer(async () => {
+    await drain(app);
+    sessions.close();
+  });
   installDrain(logger, { lifecycle: sharedLifecycle });
   await app.listen({ port: settings.port, host: settings.host });
   sharedLifecycle.markReady();

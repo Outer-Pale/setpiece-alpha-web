@@ -134,7 +134,7 @@ test("status, body, ETag and Location (with /api in front) come back; Set-Cookie
   expect(await res.json()).toEqual({ id: "abc" });
 });
 
-test("Kong's 401 is passed on once, without WWW-Authenticate and with no retry", async () => {
+test("Kong's 401 gets one repeat with a forced token, then is passed on without WWW-Authenticate (OP-436)", async () => {
   kong.answer((_req, res) => {
     res
       .writeHead(401, { "content-type": "application/problem+json", "www-authenticate": 'Bearer realm="setpiece"' })
@@ -144,7 +144,7 @@ test("Kong's 401 is passed on once, without WWW-Authenticate and with no retry",
   expect(res.status).toBe(401);
   expect(res.headers.get("www-authenticate")).toBeNull();
   expect(await res.json()).toEqual({ status: 401, code: "unauthenticated" });
-  expect(kong.seen).toHaveLength(1);
+  expect(kong.seen).toHaveLength(2);
 });
 
 test("Kong's 429 keeps its Retry-After", async () => {
@@ -248,4 +248,26 @@ test("a forward in flight finishes before close() resolves", async () => {
   // As server.ts's drain does: close() leaves a keep-alive connection that went idle after it started.
   app.server.closeIdleConnections();
   await closing;
+});
+
+test("the repeat after an edge refusal gets only what is left of the one timeout budget (OP-436)", async () => {
+  let n = 0;
+  kong.answer((_req, res) => {
+    n += 1;
+    if (n === 1) {
+      setTimeout(() => {
+        res
+          .writeHead(401, { "content-type": "application/problem+json", "www-authenticate": 'Bearer realm="setpiece"' })
+          .end('{"status":401,"code":"unauthenticated"}');
+      }, 200);
+    }
+    // The repeat never answers.
+  });
+  const started = Date.now();
+  const res = await fetch(`${base}/api/v1/examples`, { headers: { ...CSRF, cookie: "sid=good" } });
+  const took = Date.now() - started;
+  expect(res.status).toBe(504);
+  expect(kong.seen).toHaveLength(2);
+  // timeoutMs is 300: one budget, not 200 ms plus a fresh 300 ms.
+  expect(took).toBeLessThan(450);
 });
