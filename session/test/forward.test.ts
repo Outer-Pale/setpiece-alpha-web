@@ -271,3 +271,15 @@ test("the repeat after an edge refusal gets only what is left of the one timeout
   // timeoutMs is 300: one budget, not 200 ms plus a fresh 300 ms.
   expect(took).toBeLessThan(450);
 });
+
+test("every /api answer is no-store, whatever Kong says, so no person's data stays in the browser's cache (OP-439)", async () => {
+  kong.answer((_req, res) => {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=3600" }).end('{"items":[]}');
+  });
+  const ok = await fetch(`${base}/api/v1/examples`, { headers: { ...CSRF, cookie: "sid=good" } });
+  expect(ok.status).toBe(200);
+  expect(ok.headers.get("cache-control")).toBe("no-store");
+  const lapsed = await fetch(`${base}/api/v1/examples`, { headers: CSRF });
+  expect(lapsed.status).toBe(401);
+  expect(lapsed.headers.get("cache-control")).toBe("no-store");
+});
