@@ -102,6 +102,9 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
     logger,
     sessions: memorySessionStore<SessionData>({ logger }),
     secret: (name) => config.secret(name),
+    settings,
+    // No route signs anyone in yet, so there is never a session. Sign-in (OP-430) and refresh (OP-436) replace this.
+    tokenFor: async () => "lapsed",
   };
   registerRoutes(app, context);
   options.routes?.(app, context);

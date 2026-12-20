@@ -35,7 +35,7 @@ const problem = (status: number, code: string, retryable = false, extra: Record<
     status,
     headers: { "content-type": "application/problem+json" },
   });
-const example = (name: string, version: number) => json(200, { id: ID, name, version }, { etag: `"${version}"` });
+const example = (name: string, version: number) => json(200, { id: ID, name, version, access: { change: true, share: true } }, { etag: `"${version}"` });
 const offline = () => new TypeError("Failed to fetch");
 
 beforeEach(() => {

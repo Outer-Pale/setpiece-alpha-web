@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { ApiError } from "../src/api/problem";
 import { catalogue, canRetry, messageFor } from "../src/messages/catalogue";
 import { conflictWords } from "../src/messages/conflict-words";
+import { shareWords } from "../src/messages/share-words";
 import { words } from "../src/messages/words";
 
 // The app's copies of the design tables must equal them word for word
@@ -34,6 +35,12 @@ test("conflict-words.ts equals the Words table in design/flow-conflict.md", () =
     .map(([key, text]) => [key!.replaceAll("`", ""), text]);
   expect(rows.length).toBeGreaterThan(10);
   expect(conflictWords).toEqual(Object.fromEntries(rows));
+});
+
+test("share-words.ts equals the Words table in design/flow-share.md", () => {
+  const rows = table("flow-share.md", "Words").filter(([key]) => key !== "Key");
+  expect(rows.length).toBeGreaterThan(10);
+  expect(shareWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
 });
 
 const problem = (status: number, code: string, retryable = false) =>

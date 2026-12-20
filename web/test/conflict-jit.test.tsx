@@ -32,7 +32,7 @@ const problem = (status: number, code: string, retryable = false) =>
     status,
     headers: { "content-type": "application/problem+json" },
   });
-const example = (name: string, version: number) => json(200, { id: ID, name, version }, { etag: `"${version}"` });
+const example = (name: string, version: number) => json(200, { id: ID, name, version, access: { change: true, share: true } }, { etag: `"${version}"` });
 
 beforeEach(() => {
   sessionStorage.clear();

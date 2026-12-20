@@ -163,11 +163,11 @@ test("jit create-draft-cleared: Cancel forgets the create draft, and a successfu
 });
 
 test("jit rename-draft-per-example: a draft typed for one example does not open or fill another example's rename", async () => {
-  const first = wrap(<RenameDialog example={{ id: ID, name: "First", version: 1 }} etag={'"1"' as Etag} />);
+  const first = wrap(<RenameDialog example={{ id: ID, name: "First", version: 1, access: { change: true, share: true } }} etag={'"1"' as Etag} />);
   fireEvent.click(screen.getByRole("button", { name: words["action.rename"] }));
   fireEvent.change(screen.getByLabelText(words["field.name"]), { target: { value: "Typed for first" } });
   first.unmount();
-  wrap(<RenameDialog example={{ id: OTHER, name: "Second", version: 7 }} etag={'"7"' as Etag} />);
+  wrap(<RenameDialog example={{ id: OTHER, name: "Second", version: 7, access: { change: true, share: true } }} etag={'"7"' as Etag} />);
   await settle();
   expect(screen.queryByLabelText(words["field.name"])).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: words["action.rename"] }));

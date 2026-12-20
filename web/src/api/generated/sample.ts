@@ -111,6 +111,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        access: {
+                            change: boolean;
+                            share: boolean;
+                        };
                         id: string;
                         name: string;
                         version: number;
@@ -185,6 +189,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        access: {
+                            change: boolean;
+                            share: boolean;
+                        };
                         id: string;
                         name: string;
                         version: number;
