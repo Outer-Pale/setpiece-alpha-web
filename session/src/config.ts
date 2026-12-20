@@ -5,6 +5,10 @@ export const Config = Type.Object({
   /** 8080 in the container, published as 127.0.0.1:4000:8080. chassis-core's health.js probes the same PORT. */
   port: Type.Integer({ minimum: 0, maximum: 65535, default: 8080 }),
   host: Type.String({ minLength: 1, default: "0.0.0.0" }),
+  /** The helper's own origin as the browser sees it (ORIGIN): the Origin every fetch but GET must carry (AN-02). */
+  origin: Type.String({ pattern: "^https?://[^/]+$", default: "http://localhost:4000" }),
+  /** Kong on the edge network (KONG_URL), where /api goes (R1.4). Its CA comes from NODE_EXTRA_CA_CERTS. */
+  kongUrl: Type.String({ pattern: "^https?://[^/]+$", default: "https://kong:8443" }),
   logLevel: Type.Union(
     ["fatal", "error", "warn", "info", "debug", "trace"].map((l) => Type.Literal(l)),
     { default: "info" },
