@@ -16,11 +16,13 @@ export function PageHeading({ children, className = "text-lg font-medium" }: { c
   useEffect(() => {
     document.title = fill(words["page.title"], { page: children });
   }, [children]);
+  // Read on every render: going from one example to another keeps this
+  // heading mounted, and only the path says the route changed.
+  const path = window.location.pathname;
   useEffect(() => {
-    const path = window.location.pathname;
     if (shownPath !== undefined && shownPath !== path) ref.current?.focus();
     shownPath = path;
-  }, []);
+  }, [path]);
   return (
     <h1 ref={ref} tabIndex={-1} className={`${className} outline-none`}>
       {children}
