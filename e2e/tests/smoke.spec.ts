@@ -4,10 +4,11 @@ import { checkA11y, checkFirstLoad, expect, fillKeycloakForm, kongUrl, people, t
 // The harness's own smoke tests (OP-438). The journeys A1 to A9 live in their own files (OP-442 to OP-446).
 
 // Signed out, the app's /auth/me gets 401 and sends the browser to sign in (OP-433, OP-430), so the page is
-// checked once Alice is signed in and back on it.
+// loaded once Alice is signed in: then nothing navigates away while axe runs, and the timing is the page's own.
 test("the helper serves the page to a person signed in through Keycloak", async ({ personPage }) => {
   const page = await personPage("alice");
-  await expect(page).toHaveURL("/");
+  const res = await page.goto("/");
+  expect(res?.status()).toBe(200);
   await checkFirstLoad(page);
   await checkA11y(page);
 });
