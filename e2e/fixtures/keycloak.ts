@@ -25,7 +25,7 @@ export async function fillKeycloakForm(page: Page, who: Person): Promise<void> {
 
 /** Signs a person in through the session helper: /auth/login sends the browser to Keycloak and back. */
 export async function signIn(page: Page, who: Person, returnTo = "/"): Promise<void> {
-  await page.goto(`/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+  await page.goto(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
   await fillKeycloakForm(page, who);
   // A path is resolved against the base URL, so this waits for the helper's own origin.
   await page.waitForURL(returnTo);

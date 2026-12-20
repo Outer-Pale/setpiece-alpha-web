@@ -1,0 +1,65 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { expect, fillKeycloakForm, kongUrl, test } from "../fixtures/test.ts";
+
+// Journey 1 (OP-442): a signed-out person opens a page, signs in through Keycloak, lands on the page they asked
+// for, creates an example, reloads and is still signed in. Visible words are copied from design/ (screens.md,
+// site-map.md) and the person and organisation names from set-piece-project's keycloak/realm.test.json and
+// deploy/tenants.yaml.
+
+/** Waits for Keycloak's own sign-in form, served through Kong, to ask for a username. */
+async function expectKeycloakForm(page: Page): Promise<void> {
+  await expect(page.locator("#username")).toBeVisible();
+  expect(new URL(page.url()).origin).toBe(new URL(kongUrl).origin);
+}
+
+test("[A1] journey 1: signed out, sign in as Alice, land on the page asked for, create, reload, still signed in", async ({
+  page,
+  api,
+}) => {
+  await page.goto("/examples");
+  await expectKeycloakForm(page);
+  await fillKeycloakForm(page, "alice");
+
+  // Back on the helper, on the page asked for, with Alice's name and her organisation shown.
+  await page.waitForURL("/examples");
+  await expect(page.getByTestId("person-name")).toHaveText("Alice Example");
+  await expect(page.getByTestId("org-name")).toHaveText("Development");
+  await expect(page.getByRole("heading", { name: "Examples", level: 1 })).toBeVisible();
+
+  const name = `A1 ${randomUUID().slice(0, 8)}`;
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+  await page.waitForURL(/\/examples\/[0-9a-f-]{36}$/);
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  // Deleted by the set-up API after the test, whatever happens below.
+  (await api("alice")).adopt(id);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  await page.goto("/examples");
+  await page.reload();
+  // Still signed in: no trip to Keycloak, the shell shows Alice, and the new example is listed.
+  expect(new URL(page.url()).pathname).toBe("/examples");
+  await expect(page.getByTestId("person-name")).toHaveText("Alice Example");
+  await expect(page.getByRole("link", { name })).toBeVisible();
+});
+
+// fixme until OP-436: the helper's /auth/logout lands with silent refresh and sign-out.
+test.fixme("[A1] journey 6, sign-out half: ends on /signed-out, and the next visit asks Keycloak for the password", async ({
+  personPage,
+}) => {
+  const page = await personPage("alice");
+  await page.getByTestId("person-name").click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.waitForURL("/signed-out");
+  await expect(page.getByRole("heading", { name: "You are signed out" })).toBeVisible();
+
+  // The Keycloak session ended too (back-channel logout, R1): the next visit shows the sign-in form again
+  // rather than coming straight back, and it goes on to ask for the password.
+  await page.goto("/examples");
+  await expectKeycloakForm(page);
+  await page.locator("#username").fill("test-dev");
+  await page.locator("#kc-login").click();
+  await expect(page.locator("#password")).toBeVisible();
+});
