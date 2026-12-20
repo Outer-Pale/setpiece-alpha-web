@@ -100,3 +100,27 @@ test("the sweep drops lapsed sessions nobody asks for, and close stops it", () =
     vi.useRealTimers();
   }
 });
+
+test("ended is true for a session this process destroyed or let lapse, for absoluteMs, and false for one it never had", () => {
+  vi.useFakeTimers();
+  try {
+    const logger = createChassisLogger({ service: "web-session", write: () => {} });
+    const sessions = memorySessionStore<number>({ logger, idleMs: SWEEP_MS - 1_000, absoluteMs: 10 * SWEEP_MS });
+    const destroyed = sessions.create(1);
+    const lapsing = sessions.create(2);
+    const live = sessions.create(3);
+    sessions.destroy(destroyed.id);
+    vi.advanceTimersByTime(SWEEP_MS / 2);
+    sessions.touch(live.id);
+    vi.advanceTimersByTime(SWEEP_MS / 2); // the sweep drops `lapsing`; `live` was used half a sweep ago
+    expect(sessions.ended(destroyed.id)).toBe(true);
+    expect(sessions.ended(lapsing.id)).toBe(true);
+    expect(sessions.ended(live.id)).toBe(false);
+    expect(sessions.ended("from-before-a-restart")).toBe(false);
+    vi.advanceTimersByTime(11 * SWEEP_MS); // past absoluteMs after both ended, and swept
+    expect(sessions.ended(destroyed.id)).toBe(false);
+    expect(sessions.ended(lapsing.id)).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
