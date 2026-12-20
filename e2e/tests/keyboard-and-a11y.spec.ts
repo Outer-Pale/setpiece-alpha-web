@@ -25,11 +25,16 @@ async function expectVisibleFocus(target: Locator): Promise<void> {
   expect(shown, `no visible focus on ${target.toString()}`).toBe(true);
 }
 
-/** Waits for the open dialog's fade and zoom to end: axe reads colours mid-animation as low contrast. */
+/**
+ * Waits for the open dialog's fade and zoom to end: axe reads colours mid-animation as low contrast. A cancelled
+ * animation rejects `finished` with AbortError; it has stopped all the same, so that counts as ended.
+ */
 async function settled(page: Page): Promise<void> {
   await page
     .getByRole("dialog")
-    .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => undefined));
+    .evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))).then(() => undefined),
+    );
 }
 
 test("[OP-444] journey 2: create, rename and delete with the keyboard only", async ({ personPage, api }) => {
