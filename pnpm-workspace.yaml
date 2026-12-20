@@ -41,6 +41,8 @@ catalog:
   typebox: ^1.4.7
   typescript: ^5.9.0
   typescript-eslint: ^8.0.0
+  # The helper reads deploy/tenants.yaml (OP-430); the version chassis-core already uses.
+  yaml: ^2.9.0
   vitest: ^5.1.2
   # Web app (OP-427). Versions, ages and licences: research/R3-shell-and-kit.md.
   "@playwright/test": ^1.63.0

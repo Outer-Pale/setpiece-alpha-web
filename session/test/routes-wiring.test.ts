@@ -5,6 +5,7 @@ import { registerRoutes, type RouteContext } from "../src/routes.ts";
 import { buildApp } from "../src/server.ts";
 import { memorySessionStore, type SessionData } from "../src/sessions.ts";
 import { fakeKong } from "./fixtures/fake-kong.ts";
+import { startFiles } from "./process.ts";
 
 const ORIGIN = "https://alpha.example";
 let kong: Awaited<ReturnType<typeof fakeKong>>;
@@ -15,7 +16,8 @@ beforeEach(async () => {
   kong = await fakeKong();
   const logger = createChassisLogger({ service: "web-session", write: () => {} });
   app = await buildApp(logger, createLifecycle());
-  const settings: RouteContext["settings"] = { port: 0, host: "127.0.0.1", origin: ORIGIN, kongUrl: kong.url, logLevel: "info" as RouteContext["settings"]["logLevel"] };
+  const settings: RouteContext["settings"] = { port: 0, host: "127.0.0.1", origin: ORIGIN, kongUrl: kong.url, logLevel: "info" as RouteContext["settings"]["logLevel"],
+    publicUrl: "https://keycloak.example", clientId: "setpiece-alpha-web", tenantsFile: startFiles().TENANTS_FILE ?? "" };
   const context: RouteContext = {
     logger,
     sessions: memorySessionStore<SessionData>({ logger }),

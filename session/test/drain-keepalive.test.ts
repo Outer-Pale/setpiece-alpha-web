@@ -1,6 +1,6 @@
 import { request as httpRequest, Agent } from "node:http";
 import { expect, test } from "vitest";
-import { freePort, start, waitReady } from "./process.ts";
+import { freePort, start, waitReady, startFiles } from "./process.ts";
 
 function get(port: number, path: string, agent: Agent): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
@@ -16,7 +16,7 @@ function get(port: number, path: string, agent: Agent): Promise<{ status: number
 
 test("keep-alive connections, idle or busy at SIGTERM, do not hold the drain to its deadline", async () => {
   const port = await freePort();
-  const p = start("test/fixtures/slow-server.ts", { PORT: String(port), HOST: "127.0.0.1" });
+  const p = start("test/fixtures/slow-server.ts", { PORT: String(port), HOST: "127.0.0.1", ...startFiles() });
   const agent = new Agent({ keepAlive: true, keepAliveMsecs: 60_000, maxSockets: 2 });
   try {
     await waitReady(port);

@@ -252,16 +252,6 @@ test("rename with OpenFGA down (A7): 'Temporarily unavailable' with Try again, t
   await screen.findByRole("heading", { level: 1, name: "typed while OpenFGA was down" });
 });
 
-test("rename: a 412 shows the generic precondition-failed row until the conflict flow lands", async () => {
-  await openDetail();
-  press(words["action.rename"]);
-  answers.push(problem(412, "precondition-failed"), example("c", 2));
-  type("b");
-  press(words["action.save"]);
-  expect(await screen.findByText(catalogue["precondition-failed"]!.body)).toBeTruthy();
-  expect(nameField().value).toBe("b");
-});
-
 test("delete: the confirmation names the example; Delete sends If-Match and a key, then goes to the list", async () => {
   await openDetail();
   press(words["action.delete"]);

@@ -4,6 +4,7 @@ import { run } from "../../src/server.ts";
 
 await run({
   env: process.env,
+  ...(process.env.TEST_SECRETS_ROOT === undefined ? {} : { secretsRoot: process.env.TEST_SECRETS_ROOT }),
   routes: (app) => {
     app.get("/slow", async (request) => {
       request.log.info({ event: "test.slow.started" }, "slow request started");
