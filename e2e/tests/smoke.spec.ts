@@ -21,8 +21,8 @@ test("/auth/me answers 401 signed out", async ({ request }) => {
 
 for (const who of ["alice", "bob"] as const satisfies readonly Person[]) {
   test(`${who} gets through Keycloak's real sign-in form`, async ({ page }) => {
-    // Until the helper serves /auth/login (OP-430), open Keycloak's authorization page through Kong directly for
-    // the test client. Nothing serves the redirect target, so wait only for the URL to commit (Firefox, R4).
+    // Keycloak's form alone, without the helper (the helper's sign-in is journey 1, OP-442): open the authorization
+    // page through Kong directly for the test client. Nothing serves the redirect target, so wait only for the URL to commit (Firefox, R4).
     // The client requires PKCE: without a challenge Keycloak redirects straight back with an error.
     const challenge = createHash("sha256").update(randomBytes(32).toString("base64url")).digest("base64url");
     const redirect = `${kongUrl}/e2e-callback`;

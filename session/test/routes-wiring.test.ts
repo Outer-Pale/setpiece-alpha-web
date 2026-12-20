@@ -17,17 +17,15 @@ beforeEach(async () => {
   const logger = createChassisLogger({ service: "web-session", write: () => {} });
   app = await buildApp(logger, createLifecycle());
   const settings: RouteContext["settings"] = { port: 0, host: "127.0.0.1", origin: ORIGIN, kongUrl: kong.url, logLevel: "info" as RouteContext["settings"]["logLevel"],
-    publicUrl: "https://keycloak.example", clientId: "setpiece-alpha-web", tenantsFile: startFiles().TENANTS_FILE ?? "" };
+    publicUrl: "https://keycloak.example", clientId: "setpiece-alpha-web", tenantsFile: startFiles().TENANTS_FILE ?? "", sessionIdleSeconds: 1800, sessionMaxSeconds: 36000 };
   const context: RouteContext = {
     logger,
-    sessions: memorySessionStore<SessionData>({ logger }),
+    sessions: memorySessionStore<SessionData>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 }),
     secret: () => "",
     settings,
     tokenFor: async (request) => ((request.headers.cookie ?? "").includes("sid=good") ? "tok-A" : "lapsed"),
   };
   registerRoutes(app, context);
-  // A later module's fetch route, as OP-430 adds: the guard registered by registerRoutes must cover it.
-  app.post("/auth/logout", async () => ({ ok: true }));
   base = await app.listen({ port: 0, host: "127.0.0.1" });
 });
 afterEach(async () => {

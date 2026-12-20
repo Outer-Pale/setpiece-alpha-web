@@ -52,7 +52,7 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
   const a = await buildApp(logger, createLifecycle());
   registerRoutes(a, {
     logger,
-    sessions: memorySessionStore<SessionData>({ logger }),
+    sessions: memorySessionStore<SessionData>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 }),
     settings: {
       port: 0,
       host: "127.0.0.1",
@@ -62,6 +62,8 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
       origin: ORIGIN,
       clientId: CLIENT_ID,
       tenantsFile,
+      sessionIdleSeconds: 1800,
+      sessionMaxSeconds: 36000,
     },
     tokenFor: async () => "lapsed",
     secret: (name) => {
@@ -131,14 +133,44 @@ test("an unreachable token endpoint, or one answering 5xx with an HTML page, giv
 
 test("a token endpoint 4xx, or a 200 that isn't a token response, gives the 400 sign-in page", async () => {
   const answers: [number, string][] = [
-    [401, JSON.stringify({ error: "unauthorized_client" })],
     [400, JSON.stringify({ error: "invalid_grant" })],
+    [401, JSON.stringify({ error: "invalid_grant" })],
+    [400, JSON.stringify({ error: "invalid_request" })],
+    [401, "not json"],
     [200, "<html>a captive portal</html>"],
     [200, JSON.stringify({ access_token: "x" })],
   ];
   for (const [status, body] of answers) {
     handler = (_form, res) => res.writeHead(status, { "content-type": "application/json" }).end(body);
     expectPage(await signIn(await helper(asUrl)), 400, "Sign-in didn't work");
+  }
+});
+
+test("Keycloak rejecting the helper's own client gives the 503 unavailable page and logs the client error, not the secret", async () => {
+  const answers: [number, string][] = [
+    [401, "invalid_client"],
+    [400, "invalid_client"],
+    [400, "unauthorized_client"],
+    [401, "unauthorized_client"],
+  ];
+  for (const [status, error] of answers) {
+    const before = lines.length;
+    handler = (_form, res) =>
+      res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ error, error_description: "Invalid client or Invalid client credentials" }));
+    expectPage(await signIn(await helper(asUrl)), 503, "Temporarily unavailable");
+    const logged = lines.slice(before).join("\n");
+    expect(logged).toContain('"event":"signin.failed"');
+    expect(logged).toContain(error);
+    expect(logged).not.toContain("client-secret-for-tests");
+    expect(logged).not.toContain("Invalid client credentials");
+  }
+});
+
+test("Kong rate-limiting the token call gives the 503 unavailable page, not the 400 sign-in page (OP-461)", async () => {
+  const bodies = [JSON.stringify({ message: "API rate limit exceeded" }), ""];
+  for (const body of bodies) {
+    handler = (_form, res) => res.writeHead(429, { "content-type": "application/json" }).end(body);
+    expectPage(await signIn(await helper(asUrl)), 503, "Temporarily unavailable");
   }
 });
 

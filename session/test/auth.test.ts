@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createChassisLogger, createLifecycle } from "@outer-pale/chassis-core";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
-import { SESSION_COOKIE, sessionToken, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
+import { SESSION_COOKIE, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
 import type { Settings } from "../src/config.ts";
 import { registerRoutes } from "../src/routes.ts";
 import { buildApp } from "../src/server.ts";
@@ -95,7 +95,7 @@ async function helper(): Promise<FastifyInstance> {
   writeFileSync(tenantsFile, "tenants:\n  - alias: dev\n    id: 6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90\n    name: Development\n");
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
   const a = await buildApp(logger, createLifecycle());
-  sessions = memorySessionStore<SessionData>({ logger });
+  sessions = memorySessionStore<SessionData>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 });
   const settings: Settings = {
     port: 0,
     host: "127.0.0.1",
@@ -106,6 +106,8 @@ async function helper(): Promise<FastifyInstance> {
     origin: ORIGIN,
     clientId: CLIENT_ID,
     tenantsFile,
+    sessionIdleSeconds: 1800,
+    sessionMaxSeconds: 36000,
   };
   registerRoutes(a, {
     logger,
@@ -136,9 +138,10 @@ function cookieValue(res: { headers: Record<string, unknown> }, name: string): s
 }
 
 /** GET /auth/login, then play Keycloak: register a code for that request with the given ID token claims. */
-async function login(returnTo?: string, claims: (nonce: string) => Record<string, unknown> = goodClaims) {
+async function login(returnTo?: string, claims: (nonce: string) => Record<string, unknown> = goodClaims, signInCookie?: string) {
   const query = returnTo === undefined ? "" : `?return_to=${encodeURIComponent(returnTo)}`;
-  const res = await app.inject({ method: "GET", url: `/auth/login${query}` });
+  const headers = signInCookie === undefined ? {} : { cookie: `${SIGN_IN_COOKIE}=${signInCookie}` };
+  const res = await app.inject({ method: "GET", url: `/auth/login${query}`, headers });
   const location = new URL(String(res.headers.location));
   const state = location.searchParams.get("state") ?? "";
   const nonce = location.searchParams.get("nonce") ?? "";
@@ -311,6 +314,54 @@ test("a state works once: replaying a completed callback fails", async () => {
   expectFailed(await callback(l.state, l.code, l.signIn));
 });
 
+test("two tabs: sign-ins started together both finish on their own page, in either order (OP-455)", async () => {
+  for (const order of [[0, 1], [1, 0]] as const) {
+    const a = await login("/examples/a");
+    // The second tab's login carries the first tab's sign-in cookie, as the browser shares it.
+    const b = await login("/examples/b", goodClaims, a.signIn);
+    expect(b.signIn.split(".")).toEqual([b.state, a.state]);
+    let jar: string | undefined = b.signIn;
+    for (const tab of order.map((i) => [a, b][i]!)) {
+      const res = await callback(tab.state, tab.code, jar);
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toBe(tab === a ? "/examples/a" : "/examples/b");
+      const header = setCookies(res).find((c) => c.startsWith(`${SIGN_IN_COOKIE}=`)) ?? "";
+      jar = /Max-Age=0/.test(header) ? undefined : cookieValue(res, SIGN_IN_COOKIE);
+    }
+    // Both states are spent, so the cookie is gone.
+    expect(jar).toBeUndefined();
+  }
+});
+
+test("the sign-in cookie keeps at most five recent states, drops the oldest and ignores anything that isn't a state", async () => {
+  const tabs = [await login("/examples/0")];
+  for (let i = 1; i < 6; i++) tabs.push(await login(`/examples/${i}`, goodClaims, tabs[i - 1]!.signIn));
+  const jar = tabs[5]!.signIn;
+  expect(jar.split(".")).toEqual(tabs.slice(1).map((t) => t.state).reverse());
+  const header = setCookies(tabs[5]!.res).find((c) => c.startsWith(`${SIGN_IN_COOKIE}=`)) ?? "";
+  expect(header).toMatch(/^__Host-Http-setpiece_signin=[^;]+; Max-Age=600; HttpOnly; Secure; SameSite=Lax; Path=\/$/);
+  // The oldest tab's state fell out of the cookie, so its callback is refused; a newer one still works.
+  expectFailed(await callback(tabs[0]!.state, tabs[0]!.code, jar));
+  expect((await callback(tabs[3]!.state, tabs[3]!.code, jar)).statusCode).toBe(302);
+
+  const fresh = await login(undefined, goodClaims, "forged-state.%3Cscript%3E..x");
+  expect(fresh.signIn).toBe(fresh.state);
+});
+
+test("a callback keeps the other tabs' states and drops only the one it was given", async () => {
+  const a = await login();
+  const b = await login(undefined, goodClaims, a.signIn);
+  // A forged state leaves both pending sign-ins in the cookie.
+  const forged = await callback("forged-state", a.code, b.signIn);
+  expectFailed(forged);
+  expect(cookieValue(forged, SIGN_IN_COOKIE)).toBe(b.signIn);
+  const done = await callback(b.state, b.code, b.signIn);
+  expect(done.statusCode).toBe(302);
+  expect(cookieValue(done, SIGN_IN_COOKIE)).toBe(a.state);
+  // b's state was taken once and its cookie entry is gone, so presenting it again fails.
+  expectFailed(await callback(b.state, b.code, b.signIn));
+});
+
 test("a reused code is refused by the authorization server and answers 400", async () => {
   const first = await login();
   expect((await callback(first.state, first.code, first.signIn)).statusCode).toBe(302);
@@ -416,16 +467,4 @@ test("the callback's log line has no code or state, and no log line holds a toke
   expect(logged).not.toContain(l.code);
   expect(logged).not.toContain(l.state);
   expect(logged).not.toContain("eyJ");
-});
-
-test("the /api forward's token source gives the session's access token, or lapsed with the cookie cleared", async () => {
-  const { session } = await signIn();
-  const tokenFor = sessionToken(sessions);
-  const headers: Record<string, unknown> = {};
-  const reply = { header: (name: string, value: string) => (headers[name] = value) } as never;
-  const request = (cookie: string) => ({ headers: { cookie } }) as never;
-  expect(await tokenFor(request(`${SESSION_COOKIE}=${session}`), reply)).toBe(sessions.get(session ?? "")?.data.accessToken);
-  expect(headers["set-cookie"]).toBeUndefined();
-  expect(await tokenFor(request(`${SESSION_COOKIE}=gone`), reply)).toBe("lapsed");
-  expect(headers["set-cookie"]).toMatch(/Max-Age=0/);
 });

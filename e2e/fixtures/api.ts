@@ -52,6 +52,11 @@ export class Api {
     return (await res.json()) as Example[];
   }
 
+  /** Deletes after the test an example made some other way, such as through the page. */
+  adopt(id: string): void {
+    this.made.set(id, 0);
+  }
+
   async getExample(id: string): Promise<{ status: number; etag: string | undefined }> {
     const res = await this.http.get(`/v1/examples/${id}`);
     return { status: res.status(), etag: res.headers()["etag"] };

@@ -221,3 +221,23 @@ test("share: Cancel while saving, then share again: the second share is sent (re
   expect(await screen.findByText(fill(shareWords["share.done"], { id: BOB }))).toBeTruthy();
   expect(sent("POST")).toHaveLength(2);
 });
+
+// OP-444: a live region added together with its text is often not read out, so each one is in the page first.
+test("share: the person id error and the done notice appear in live regions that were there before them (OP-444)", async () => {
+  await openDetail();
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("");
+  press(shareWords["share.submit"]);
+  const error = document.getElementById("person-id-error")!;
+  expect(error.getAttribute("aria-live")).toBe("polite");
+  // Hidden while empty would take it out of the accessibility tree, the case this avoids (review finding).
+  expect(error.className).not.toMatch(/hidden/);
+  expect(error.textContent).toBe("");
+  typeId("bob");
+  pressInDialog(shareWords["share.submit"]);
+  expect(await screen.findByText(shareWords["share.invalid"])).toBe(error);
+  typeId(BOB);
+  answers.push(changed(2), read(2));
+  pressInDialog(shareWords["share.submit"]);
+  expect(await screen.findByText(fill(shareWords["share.done"], { id: BOB }))).toBe(status);
+});

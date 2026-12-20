@@ -177,11 +177,10 @@ export function PersonDialog({
                 setInvalid(false);
               }}
             />
-            {showInvalid && (
-              <p id="person-id-error" className="text-sm text-destructive">
-                {shareWords["share.invalid"]}
-              </p>
-            )}
+            {/* Always rendered and never hidden, so a screen reader announces an error when it appears (OP-444). */}
+            <p id="person-id-error" aria-live="polite" className="text-sm text-destructive">
+              {showInvalid ? shareWords["share.invalid"] : null}
+            </p>
           </div>
           {failed && <Failed error={failed} text={failedText?.[failed.code]} retryLabel={retryLabel} onRetry={action.retry} />}
           <DialogFooter>
