@@ -2,12 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useExamples } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { words } from "@/messages/words";
+import { accessWord } from "./access";
 import { CreateDialog } from "./create-dialog";
 import { ProblemState } from "./problem-state";
 
 // Examples list (design/screens.md), with Create on every state: rows in the API's order, which is newest
-// first (ids are uuidv7). Owner or Viewer per row waits for the `access` field
-// (T1-02, B5), which the vendored contract does not have yet.
+// first (ids are uuidv7), each with Owner or Viewer from its `access` (B5).
 export function ExamplesPage() {
   const examples = useExamples();
   return (
@@ -34,7 +34,8 @@ export function ExamplesPage() {
               <li key={example.id}>
                 <Link to="/examples/$id" params={{ id: example.id }}>
                   {example.name}
-                </Link>
+                </Link>{" "}
+                <span className="text-sm text-muted-foreground">{accessWord(example.access)}</span>
               </li>
             ))}
           </ul>

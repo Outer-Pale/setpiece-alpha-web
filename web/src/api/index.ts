@@ -11,6 +11,7 @@ export {
   useRenameExample,
   useShareExample,
   useUnshareExample,
+  type ChangedExample,
   type CreateExampleInput,
   type DeleteExampleInput,
   type Example,

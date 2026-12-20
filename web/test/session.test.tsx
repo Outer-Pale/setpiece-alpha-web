@@ -221,7 +221,7 @@ test("U9 /auth/me 503: the catalogue row, and Try again asks once more", async (
 });
 
 test("U8 rename draft: typed name survives a sign-in round trip with its ETag, and Cancel forgets it", async () => {
-  const example = { id: ID, name: "Old", version: 3 };
+  const example = { id: ID, name: "Old", version: 3, access: { change: true, share: true } };
   const etag = '"3"' as Etag;
   const first = wrap(<RenameDialog example={example} etag={etag} />);
   fireEvent.click(screen.getByRole("button", { name: words["action.rename"] }));
@@ -326,7 +326,7 @@ test("U12 Profile: a refused clipboard says how to copy by hand; null name and e
 
 test("U13 nothing but drafts and the marker in storage, and no token-shaped value", async () => {
   routes[`PATCH /api/v1/examples/${ID}`] = () => problem(401, "unauthenticated");
-  shell(<RenameDialog example={{ id: ID, name: "Old", version: 1 }} etag={'"1"' as Etag} />);
+  shell(<RenameDialog example={{ id: ID, name: "Old", version: 1, access: { change: true, share: true } }} etag={'"1"' as Etag} />);
   fireEvent.click(await screen.findByRole("button", { name: words["action.rename"] }));
   fireEvent.change(screen.getByLabelText(words["field.name"]), { target: { value: "Typed" } });
   fireEvent.click(screen.getByRole("button", { name: words["action.save"] }));

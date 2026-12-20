@@ -11,7 +11,7 @@ import { words } from "../src/messages/words";
 // One test per state of the list and detail pages (design/screens.md), with
 // the API hooks mocked (OP-434 acceptance 1).
 const action = () => ({ isPending: false, error: null, mutate: vi.fn(), retry: vi.fn(), reset: vi.fn() });
-const api = vi.hoisted(() => ({ useExamples: vi.fn(), useExample: vi.fn(), useCreateExample: vi.fn(), useRenameExample: vi.fn(), useDeleteExample: vi.fn() }));
+const api = vi.hoisted(() => ({ useExamples: vi.fn(), useExample: vi.fn(), useCreateExample: vi.fn(), useRenameExample: vi.fn(), useDeleteExample: vi.fn(), useShareExample: vi.fn(), useUnshareExample: vi.fn() }));
 vi.mock("@/api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -28,7 +28,7 @@ const query = (state: object) => ({ isPending: false, isError: false, data: unde
 
 beforeEach(() => {
   refetch.mockReset();
-  for (const hook of [api.useCreateExample, api.useRenameExample, api.useDeleteExample]) hook.mockReturnValue(action());
+  for (const hook of [api.useCreateExample, api.useRenameExample, api.useDeleteExample, api.useShareExample, api.useUnshareExample]) hook.mockReturnValue(action());
 });
 afterEach(cleanup);
 
@@ -47,7 +47,7 @@ test("list: empty", () => {
 
 test("list: rows in the API's order, each linking to its page, and the latest-50 note", () => {
   api.useExamples.mockReturnValue(
-    query({ data: [{ id: ID, name: "Newest", version: 2 }, { id: "019b3a1e-0000-7000-8000-000000000000", name: "Older", version: 1 }] }),
+    query({ data: [{ id: ID, name: "Newest", version: 2, access: { change: true, share: true } }, { id: "019b3a1e-0000-7000-8000-000000000000", name: "Older", version: 1, access: { change: true, share: true } }] }),
   );
   render(<ExamplesPage />);
   const links = screen.getAllByRole("link");
@@ -80,7 +80,7 @@ test("detail: loading", () => {
 });
 
 test("detail: name as heading and version", () => {
-  api.useExample.mockReturnValue(query({ data: { data: { id: ID, name: "First", version: 3 }, etag: '"3"' } }));
+  api.useExample.mockReturnValue(query({ data: { data: { id: ID, name: "First", version: 3, access: { change: true, share: true } }, etag: '"3"' } }));
   render(<ExamplePage id={ID} />);
   expect(api.useExample).toHaveBeenCalledWith(ID);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("First");

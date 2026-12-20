@@ -1,20 +1,26 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useExample } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { catalogue } from "@/messages/catalogue";
 import { fill, words } from "@/messages/words";
+import { accessWord } from "./access";
 import { DeleteDialog } from "./delete";
 import { ProblemState } from "./problem-state";
 import { RenameDialog } from "./rename";
+import { ShareDialog } from "./share-dialog";
+import { UnshareDialog } from "./unshare";
 
 // A 400, 403 or 404 on the read is one state, after one request: the retry
 // policy never repeats these (A6, AF-24; review X-13).
 const NOT_AVAILABLE = new Set([400, 403, 404]);
 
-// Example detail (design/screens.md), read-only. The person's access waits for
-// the `access` field (T1-02, B5), which the vendored contract does not have yet.
+// Example detail (design/screens.md): name, version, the person's access, and
+// only the actions that access allows (AF-13, A4): a viewer sees none, not
+// greyed ones. A share or unshare that worked leaves its notice here.
 export function ExamplePage({ id }: { id: string }) {
   const example = useExample(id);
+  const [notice, setNotice] = useState<string>();
   if (example.isPending) {
     return (
       <div role="status" aria-label={words["example.loading"]} className="flex flex-col gap-2">
@@ -37,17 +43,22 @@ export function ExamplePage({ id }: { id: string }) {
     }
     return <ProblemState error={error} onRetry={() => void example.refetch()} />;
   }
-  const { name, version } = example.data.data;
-  // Rename and Delete are for `access.change` (AF-13); until the vendored
-  // contract has the field they show to everyone, and a viewer's try is a 403.
+  const { data, etag } = example.data;
+  const { name, version, access } = data;
   return (
     <>
       <h1 className="text-lg font-medium">{name}</h1>
       <p>{fill(words["example.version"], { version })}</p>
-      <div className="flex gap-2">
-        <RenameDialog example={example.data.data} etag={example.data.etag} />
-        <DeleteDialog example={example.data.data} etag={example.data.etag} />
-      </div>
+      <p>{accessWord(access)}</p>
+      {(access.change || access.share) && (
+        <div className="flex gap-2">
+          {access.change && <RenameDialog example={data} etag={etag} />}
+          {access.change && <DeleteDialog example={data} etag={etag} />}
+          {access.share && <ShareDialog example={data} etag={etag} onDone={setNotice} />}
+          {access.share && <UnshareDialog example={data} etag={etag} onDone={setNotice} />}
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
     </>
   );
 }
