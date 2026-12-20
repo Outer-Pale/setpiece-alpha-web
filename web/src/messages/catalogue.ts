@@ -1,6 +1,5 @@
 // The message catalogue (design/message-catalogue.md), copied word for word;
-// test/messages.test.ts keeps the two equal. T3-09 (OP-435) adds the overlays
-// and the input-kept behaviour on top.
+// test/messages.test.ts keeps the two equal.
 import type { ApiError } from "@/api";
 
 export type Action = "retry" | "sign-in" | "go-back" | "report" | "none";
@@ -42,6 +41,7 @@ export const catalogue: Record<string, Message> = {
   "request-header-fields-too-large": { title: "That didn't work", body: "This is a fault in the app, not something you did. Copy the details below into a bug report.", action: "report" },
   "status:4xx": { title: "That didn't work", body: "This is a fault in the app, not something you did. Copy the details below into a bug report.", action: "report" },
   "no-connection": { title: "Can't reach Setpiece", body: "Check your connection, then try again. Anything you typed is kept.", action: "retry" },
+  "app-error": { title: "That didn't work", body: "This is a fault in the app, not something you did. Copy the details below into a bug report.", action: "report" },
 };
 
 /**
