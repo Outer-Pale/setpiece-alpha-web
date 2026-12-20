@@ -33,6 +33,7 @@ The sidebar lists, in this order:
 | Library | Coming later | nothing |
 
 - The three slots are disabled items: the label, the text "Coming later", `aria-disabled="true"`, no link and no route. They are shown so a person sees where the product will grow, not faked with data (spec D2, AF-05).
+- The slots stay in the Tab order, so a screen reader still finds them and hears that they are disabled. The skip link, the first Tab stop on every shell page, takes a keyboard user past the sidebar to the page (OP-458).
 - "Coming later" is the wording. AF-05 says "not yet available" as a description; the inventory and T3-02's shell test use "Coming later" (T4 review, decision 5).
 - Why this order: Examples is the only live work, so it comes first (R5 N1, N2). Floors comes next because it is the product's main way to organise work, from personal up to organisation (FE-42, R5 N4). Projects sit on floors (FE-45), and the Library is the first application that files into a floor (FE-48), so they follow. This is the spec's order, so T3-02 needs no change.
 - No item is greyed out by permission: the alpha has no navigation item a signed-in person cannot use (R5 N5).

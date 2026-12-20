@@ -18,7 +18,9 @@ export function AppSidebar() {
   // organisation shows nothing, a null name falls back to the email.
   const me = useMe().data
   return (
-    <Sidebar collapsible='icon'>
+    // A navigation landmark, so axe's `region` rule finds the sidebar's
+    // content inside one (OP-458).
+    <Sidebar collapsible='icon' role='navigation'>
       <SidebarHeader>
         {me?.organisation && (
           <span data-testid='org-name' className='truncate px-2 font-semibold'>

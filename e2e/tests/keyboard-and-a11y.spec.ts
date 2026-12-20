@@ -1,4 +1,5 @@
 import { checkA11y, expect, test } from "../fixtures/test.ts";
+import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
 // OP-444: journey 2 (create, rename, delete) with the keyboard only, and axe (AN-09, warnings) on every page
@@ -88,6 +89,21 @@ test("[OP-444] journey 2: create, rename and delete with the keyboard only", asy
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/examples$/);
   await expect(page.getByRole("link", { name: renamed })).toHaveCount(0);
+});
+
+test("[OP-458] the first Tab reaches the skip link, Enter moves focus to the page, and axe finds no region or bypass", async ({ personPage }) => {
+  const page = await personPage("alice");
+  for (const path of ["/", "/examples", "/me"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expectVisibleFocus(skip);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    const { violations } = await new AxeBuilder({ page }).withRules(["region", "bypass"]).analyze();
+    expect(violations.map((v) => v.id), path).toEqual([]);
+  }
 });
 
 test("[AN-09] axe on every page and dialog", async ({ personPage, api }) => {
