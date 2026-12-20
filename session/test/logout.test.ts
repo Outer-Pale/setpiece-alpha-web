@@ -71,10 +71,18 @@ test.each([
   expect(t.sessions.get(t.session.id)).toBeUndefined();
 });
 
-test("with no session cookie, logout is signed out and calls nobody", async () => {
+test("with no session cookie, or an empty one, logout is signed out and calls nobody", async () => {
   const t = await setup(() => ({ status: 204 }));
   expect(await t.signOut(undefined)).toBe("signed-out");
+  expect(await t.signOut("")).toBe("signed-out");
   expect(t.bodies).toHaveLength(0);
+});
+
+test("signing out twice is safe: the second finds a session this process ended, and calls nobody", async () => {
+  const t = await setup(() => ({ status: 204 }));
+  expect(await t.signOut(t.session.id)).toBe("signed-out");
+  expect(await t.signOut(t.session.id)).toBe("signed-out");
+  expect(t.bodies).toHaveLength(1);
 });
 
 test("a cookie naming a session the helper no longer has (a restart) says Keycloak's may live on, and calls nobody", async () => {

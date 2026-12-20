@@ -127,10 +127,22 @@ test("logout with no session is 204 and calls nobody", async () => {
 
 test("logout with a cookie the helper no longer knows (after a restart): 502 logout-failed, cookie cleared, nobody called", async () => {
   const t = await setup({ status: 204 });
-  t.sessions.destroy(t.session.id);
-  const res = await t.app.inject({ method: "POST", url: "/auth/logout", headers: t.headers });
+  const res = await t.app.inject({
+    method: "POST",
+    url: "/auth/logout",
+    headers: { ...t.headers, cookie: `${SESSION_COOKIE}=a-session-from-before-the-restart` },
+  });
   expect(res.statusCode).toBe(502);
   expect(res.json()).toMatchObject({ status: 502, code: "logout-failed" });
+  expect(clearsCookie(res.headers["set-cookie"])).toBe(true);
+  expect(t.calls).toHaveLength(0);
+});
+
+test("logout on an idle-lapsed session is 204 with the cookie cleared: Keycloak's session lapsed in step, nobody called", async () => {
+  const t = await setup({ status: 204 });
+  t.advance(1_800_001);
+  const res = await t.app.inject({ method: "POST", url: "/auth/logout", headers: t.headers });
+  expect(res.statusCode).toBe(204);
   expect(clearsCookie(res.headers["set-cookie"])).toBe(true);
   expect(t.calls).toHaveLength(0);
 });

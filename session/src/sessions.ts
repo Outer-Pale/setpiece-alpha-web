@@ -38,6 +38,11 @@ export interface SessionStore<T> {
   update(id: string, data: T): boolean;
   /** False when there was no such session. */
   destroy(id: string): boolean;
+  /**
+   * True when this process ended the session (destroyed or lapsed) within the last absoluteMs. False for an id it
+   * never had, such as one from before a restart (OP-459).
+   */
+  ended(id: string): boolean;
   /** Stops the sweep. The drain calls it. */
   close(): void;
 }
@@ -63,9 +68,12 @@ export function memorySessionStore<T>(options: {
   const { logger, idleMs, absoluteMs } = options;
   const clock = options.clock ?? Date.now;
   const sessions = new Map<string, Session<T>>();
+  /** Ids this process ended, with when; kept for absoluteMs, longer than any session could have lived. */
+  const endedAt = new Map<string, number>();
   const lapsed = (s: Session<T>, now: number) => now - s.lastSeenAt > idleMs || now - s.createdAt > absoluteMs;
   const drop = (id: string, event: string) => {
     if (!sessions.delete(id)) return false;
+    endedAt.set(id, clock());
     logger.info({ event, session: idHash(id) }, event === "session.lapsed" ? "session lapsed" : "session destroyed");
     return true;
   };
@@ -81,6 +89,11 @@ export function memorySessionStore<T>(options: {
   const sweep = setInterval(() => {
     const now = clock();
     for (const [id, session] of sessions) if (lapsed(session, now)) drop(id, "session.lapsed");
+    // Insertion order is end order, so the oldest are at the front.
+    for (const [id, at] of endedAt) {
+      if (now - at <= absoluteMs) break;
+      endedAt.delete(id);
+    }
   }, SWEEP_MS);
   sweep.unref();
   return {
@@ -106,6 +119,10 @@ export function memorySessionStore<T>(options: {
       return true;
     },
     destroy: (id) => drop(id, "session.destroyed"),
+    ended: (id) => {
+      const at = endedAt.get(id);
+      return at !== undefined && clock() - at <= absoluteMs;
+    },
     close: () => clearInterval(sweep),
   };
 }
