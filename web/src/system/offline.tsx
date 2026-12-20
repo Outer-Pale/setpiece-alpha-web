@@ -23,10 +23,12 @@ export function OfflineIndicator() {
     const update = () => setBrowserOffline(!navigator.onLine);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
-    // Every finished call says whether the helper answered.
+    // Every answer, and every failed attempt (before the retry policy's
+    // retries end), says whether the helper answered.
     const seen = (action: Outcome) => {
       if (action.type === "success") setNoAnswer(false);
-      if (action.type === "error") setNoAnswer(action.error instanceof ApiError && action.error.kind === "unreachable");
+      if (action.type === "error" || action.type === "failed")
+        setNoAnswer(action.error instanceof ApiError && action.error.kind === "unreachable");
     };
     const stopQueries = queryClient.getQueryCache().subscribe((event) => event.type === "updated" && seen(event.action));
     const stopMutations = queryClient.getMutationCache().subscribe((event) => event?.type === "updated" && seen(event.action));

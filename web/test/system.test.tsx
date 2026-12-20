@@ -195,6 +195,22 @@ test("offline: shown when a call gets no answer; Try again asks again and the an
   expect(run).toHaveBeenCalledTimes(2);
 });
 
+test("offline: shown on the first attempt with no answer, before the retries end", async () => {
+  function Retrying() {
+    useQuery({
+      queryKey: ["retrying"],
+      queryFn: async () => {
+        throw new ApiError({ kind: "unreachable", code: "unreachable" });
+      },
+      retry: 3,
+      retryDelay: 60_000,
+    });
+    return null;
+  }
+  withIndicator(<Retrying />);
+  expect(await screen.findByRole("status", { name: catalogue["no-connection"]!.title })).toBeTruthy();
+});
+
 test("offline: a failure that got an answer does not show it", async () => {
   const run = vi.fn(async () => {
     throw problem(503, "unavailable", true);
