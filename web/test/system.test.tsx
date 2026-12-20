@@ -119,16 +119,20 @@ test("a row that is not go-back has no link back", () => {
   expect(screen.queryByRole("link")).toBeNull();
 });
 
+// A fixed clock on a whole second, so an HTTP date (whole seconds) reads exactly.
+const NOW = Date.UTC(2026, 11, 20, 0, 0, 0);
+
 test.each([
   ["2", 2],
   ["0", 0],
-  [new Date(Date.now() + 5_000).toUTCString(), 5],
+  [new Date(NOW + 5_000).toUTCString(), 5],
   ["soon", undefined],
 ])("Retry-After %s is read as %s seconds", (header, seconds) => {
+  vi.useFakeTimers({ now: NOW });
   const response = new Response("{}", { status: 429, headers: { "content-type": "application/json", "retry-after": header } });
   const error = toApiError(response, { message: "API rate limit exceeded" });
   if (seconds === undefined) expect(error.retryAfter).toBeUndefined();
-  else expect(Math.abs(error.retryAfter! - seconds)).toBeLessThanOrEqual(1); // an HTTP date has whole seconds
+  else expect(error.retryAfter).toBe(seconds);
 });
 
 test("Kong's 429 with Retry-After keeps Try again off until the wait is over", () => {
