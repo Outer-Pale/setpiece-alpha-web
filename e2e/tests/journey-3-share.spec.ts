@@ -29,11 +29,17 @@ async function sendPersonId(page: Page, trigger: string, submit: string, id: str
   await expect(page.getByRole("status").filter({ hasText: fill(done, { id }) })).toBeVisible();
 }
 
+/** Loads the list and waits for its read to settle, so an absent row means absent, not still loading. */
+async function openList(page: Page): Promise<void> {
+  await page.goto("/examples");
+  await expect(page.getByRole("heading", { name: words["examples.heading"], exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: words["examples.loading"] })).toHaveCount(0);
+}
+
 /** Bob's list, reloaded until `check` passes: a share or revoke normally shows at once, so this polls, never sleeps. */
 async function untilListShows(page: Page, check: () => Promise<void>): Promise<void> {
   await expect(async () => {
-    await page.goto("/examples");
-    await expect(page.getByRole("heading", { name: words["examples.heading"] })).toBeVisible();
+    await openList(page);
     await check();
   }).toPass({ timeout: 10_000, intervals: [250, 500, 1000] });
 }
@@ -45,8 +51,7 @@ test("[A4] [A5] a shared example is read-only for Bob, and gone once his access 
   const bobId = await personId(bob);
 
   // Before the share, Bob's list does not hold it.
-  await bob.goto("/examples");
-  await expect(bob.getByRole("heading", { name: words["examples.heading"] })).toBeVisible();
+  await openList(bob);
   await expect(bob.getByRole("link", { name: example.name, exact: true })).toHaveCount(0);
 
   // Steps 2 and 3: Alice shares it; the version goes up by one.
