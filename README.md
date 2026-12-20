@@ -4,16 +4,63 @@ The Setpiece alpha front end: a React and Vite web app (`web/`) and its session 
 
 ## Run it
 
-One command brings up the Setpiece stack, the session helper and the app (OP-432; the full A11 walkthrough is OP-447). It needs Docker with Compose, git, a checkout of [Outer-Pale/set-piece-project](https://github.com/Outer-Pale/set-piece-project) at the commit in `contracts/SOURCE`, the package token in `~/.config/setpiece/packages-token`, and a `docker login ghcr.io` for the platform's signed init image.
+One command brings up the Setpiece stack, the session helper and the app from clean checkouts (OP-432, A11). Tested on Linux; on Windows use WSL2 with Docker Desktop's WSL integration, and run everything inside the WSL2 shell.
+
+### What you need
+
+- Docker with Compose v2.24.0 or later (the version in set-piece-project's `platform/compose.version`; `docker compose version`) and the buildx plugin (`docker buildx version`; Docker CE's `docker-buildx-plugin`, or Docker Desktop). Your user must run `docker` without sudo: under sudo `$HOME` changes and the token below isn't found. About 4 GiB of free memory for the containers (the host run used 3.6 GiB).
+- bash, git, openssl and Node 26 on the host: the platform's `scripts/secrets-init` and `scripts/build-local` run small Node scripts.
+- Ports 4000 (the app), 8443 (Kong and Keycloak), 3000 (Grafana) and 24224 (the containers' log input) free. `KONG_PUBLISH_PORT`, `GRAFANA_PORT` and `FLUENT_PORT` move the last three; 4000 is fixed.
+- A GitHub token with `read:packages` (a classic personal access token) from an account that can read Outer-Pale's packages, for the chassis packages and the platform's signed init image. Put it in the token file and log in to GHCR with it:
+
+  ```sh
+  read -rs TOKEN   # paste the token, then Enter
+  install -d -m 700 ~/.config/setpiece
+  (umask 077; printf '%s' "$TOKEN" > ~/.config/setpiece/packages-token)
+  printf '%s' "$TOKEN" | docker login ghcr.io -u <your GitHub login> --password-stdin
+  ```
+
+### Start and stop
 
 ```sh
+git clone https://github.com/Outer-Pale/setpiece-alpha-web && cd setpiece-alpha-web
 git clone https://github.com/Outer-Pale/set-piece-project ../set-piece-project
 git -C ../set-piece-project checkout "$(cat contracts/SOURCE)"
 scripts/alpha-up ../set-piece-project     # prints http://localhost:4000/ once the helper is healthy
 scripts/alpha-down ../set-piece-project   # stops the helper, then the stack
 ```
 
-`scripts/alpha-up` runs the platform's `scripts/up --dev` with Kong on 8443 (`KONG_PUBLISH_PORT` and `PUBLIC_URL` override it), then builds the helper's image with the web app inside and starts it from `compose.alpha.yaml` on `127.0.0.1:4000`. Running it again changes nothing. The helper serves the app under a strict content policy: scripts from its own origin only (`session/src/headers.ts`, which must equal `web/csp.ts`).
+The first run builds every image and took 6 minutes in a fresh cloud session (4 CPUs); later runs reuse them. Running `scripts/alpha-up` again changes nothing. It runs the platform's `scripts/up --dev` with Kong on 8443 (`KONG_PUBLISH_PORT` and `PUBLIC_URL` override it), then builds the helper's image with the web app inside and starts it from `compose.alpha.yaml` on `127.0.0.1:4000`. The helper serves the app under a strict content policy: scripts from its own origin only (`session/src/headers.ts`, which must equal `web/csp.ts`).
+
+### Sign in
+
+Open http://localhost:4000/. It sends you to Keycloak at https://localhost:8443, which uses Kong's self-signed certificate, so the browser warns the first time: choose Advanced, then continue to localhost. (To trust it instead, import `../set-piece-project/secrets/kong_tls.crt`; from a Windows browser under WSL2 it is under `\\wsl$\<distro>\…`.) Keycloak asks for the username first, then the password on a second page.
+
+| Person | Username | Organisation |
+|---|---|---|
+| Alice Example | `test-dev` | Development |
+| Bob Example | `test-dev-2` | Development |
+
+Both share one password, made by the platform's `scripts/secrets-init` on the first run: `cat ../set-piece-project/secrets/keycloak_test_user_password`. Keycloak locks an account after repeated wrong passwords. To use both people at once, open Bob in a private window.
+
+### If it fails
+
+- `no package token`, or a 401 or 403 from `npm.pkg.github.com`: the token file is missing or lacks `read:packages`.
+- `unauthorized`, `denied` or a 401 or 403 pulling `ghcr.io/outer-pale/…`: run the `docker login ghcr.io` above.
+- `is at …, not the pinned …`: check out the commit in `contracts/SOURCE`, as the message says.
+- A port already in use: stop whatever holds it, or move it with the variables above (with Kong moved, the e2e tests also need `KONG_URL`).
+
+### Run the end-to-end tests against it
+
+The install reads the chassis packages from GitHub Packages, so npm needs the same token. Node 26 no longer ships corepack, so install it first:
+
+```sh
+echo "//npm.pkg.github.com/:_authToken=$(cat ~/.config/setpiece/packages-token)" >> ~/.npmrc
+npm install --global corepack && corepack enable
+pnpm install --frozen-lockfile
+pnpm --filter e2e exec playwright install --with-deps chromium firefox   # --with-deps installs system libraries (sudo)
+pnpm --filter e2e test   # needs ../set-piece-project beside this checkout; one worker: Kong rate-limits per client address
+```
 
 ## Develop
 
