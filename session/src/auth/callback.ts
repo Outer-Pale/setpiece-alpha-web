@@ -148,6 +148,10 @@ export function callbackRoute(
     });
     const { status, body } = await postForm(tokenUrl, form);
     if (status >= 500 || status === 0) throw new Unavailable(`token endpoint ${status}`);
+    // Keycloak refusing the helper's own client is a deployment fault, so signing in again can't help (RFC 6749 §5.2).
+    // Only these fixed codes reach the log, never the response body.
+    const error = (body as { error?: unknown } | undefined)?.error;
+    if (error === "invalid_client" || error === "unauthorized_client") throw new Unavailable(`token endpoint ${status} ${error}`);
     if (status !== 200 || !isTokenResponse(body)) throw new Refused(`token endpoint ${status}`);
     const claims = checkIdToken(body.id_token, { issuer, clientId, nonce: signIn.nonce, now: Date.now() });
     return {
