@@ -1,5 +1,9 @@
 import type { ChassisLogger } from "@outer-pale/chassis-core";
+import type { TokenFor } from "../api/forward.ts";
+import type { RouteContext } from "../routes.ts";
 import { idHash, type SessionStore } from "../sessions.ts";
+import { postForm } from "./callback.ts";
+import { clearSessionCookie, readCookie, SESSION_COOKIE } from "./cookie.ts";
 
 /** The token fields of a session (OP-430 keeps them with the profile). expiresAt is epoch ms. */
 export interface Tokens {
@@ -104,5 +108,29 @@ export function tokenSource<T extends Tokens>(options: {
     const promise = renew(id, session.data).finally(() => inFlight.delete(id));
     inFlight.set(id, promise);
     return promise;
+  };
+}
+
+/**
+ * The helper's TokenFor: the request's session, refreshed through Kong's token endpoint. On "lapsed" the cookie is
+ * already cleared, so the caller only answers 401 unauthenticated. A call with a live session counts as activity.
+ */
+export function tokenForRequest(context: Omit<RouteContext, "tokenFor">): TokenFor {
+  const source = tokenSource({
+    sessions: context.sessions,
+    logger: context.logger,
+    refresh: keycloakRefreshGrant({
+      tokenUrl: new URL(`${context.settings.kongUrl}/realms/setpiece/protocol/openid-connect/token`),
+      clientId: context.settings.clientId,
+      clientSecret: context.secret("keycloak_alpha_web_secret"),
+      post: postForm,
+    }),
+  });
+  return async (request, reply, opts) => {
+    const id = readCookie(request, SESSION_COOKIE);
+    const result = id === undefined || id === "" ? "lapsed" : await source(id, opts);
+    if (result === "lapsed") clearSessionCookie(reply);
+    else if (id !== undefined) context.sessions.touch(id);
+    return result;
   };
 }

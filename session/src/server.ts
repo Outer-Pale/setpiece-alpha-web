@@ -14,7 +14,7 @@ import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } 
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { securityHeaders } from "./headers.ts";
 import { healthRoutes } from "./health.ts";
-import { sessionToken } from "./auth/cookie.ts";
+import { tokenForRequest } from "./auth/refresh.ts";
 import { registerRoutes, type RouteContext } from "./routes.ts";
 import { memorySessionStore, type SessionData } from "./sessions.ts";
 import { serveWeb, WEB_ROOT } from "./static.ts";
@@ -108,13 +108,8 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
     idleMs: settings.sessionIdleSeconds * 1000,
     absoluteMs: settings.sessionMaxSeconds * 1000,
   });
-  const context: RouteContext = {
-    logger,
-    settings,
-    sessions,
-    secret: (name) => config.secret(name),
-    tokenFor: sessionToken(sessions),
-  };
+  const shared = { logger, settings, sessions, secret: (name: string) => config.secret(name) };
+  const context: RouteContext = { ...shared, tokenFor: tokenForRequest(shared) };
   registerRoutes(app, context);
   options.routes?.(app, context);
   await serveWeb(app, WEB_ROOT);

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createChassisLogger, createLifecycle } from "@outer-pale/chassis-core";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
-import { SESSION_COOKIE, sessionToken, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
+import { SESSION_COOKIE, SIGN_IN_COOKIE } from "../src/auth/cookie.ts";
 import type { Settings } from "../src/config.ts";
 import { registerRoutes } from "../src/routes.ts";
 import { buildApp } from "../src/server.ts";
@@ -95,7 +95,7 @@ async function helper(): Promise<FastifyInstance> {
   writeFileSync(tenantsFile, "tenants:\n  - alias: dev\n    id: 6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90\n    name: Development\n");
   const logger = createChassisLogger({ service: "web-session", write: (l) => lines.push(l) });
   const a = await buildApp(logger, createLifecycle());
-  sessions = memorySessionStore<SessionData>({ logger });
+  sessions = memorySessionStore<SessionData>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 });
   const settings: Settings = {
     port: 0,
     host: "127.0.0.1",
@@ -106,6 +106,8 @@ async function helper(): Promise<FastifyInstance> {
     origin: ORIGIN,
     clientId: CLIENT_ID,
     tenantsFile,
+    sessionIdleSeconds: 1800,
+    sessionMaxSeconds: 36000,
   };
   registerRoutes(a, {
     logger,
@@ -416,16 +418,4 @@ test("the callback's log line has no code or state, and no log line holds a toke
   expect(logged).not.toContain(l.code);
   expect(logged).not.toContain(l.state);
   expect(logged).not.toContain("eyJ");
-});
-
-test("the /api forward's token source gives the session's access token, or lapsed with the cookie cleared", async () => {
-  const { session } = await signIn();
-  const tokenFor = sessionToken(sessions);
-  const headers: Record<string, unknown> = {};
-  const reply = { header: (name: string, value: string) => (headers[name] = value) } as never;
-  const request = (cookie: string) => ({ headers: { cookie } }) as never;
-  expect(await tokenFor(request(`${SESSION_COOKIE}=${session}`), reply)).toBe(sessions.get(session ?? "")?.data.accessToken);
-  expect(headers["set-cookie"]).toBeUndefined();
-  expect(await tokenFor(request(`${SESSION_COOKIE}=gone`), reply)).toBe("lapsed");
-  expect(headers["set-cookie"]).toMatch(/Max-Age=0/);
 });

@@ -1,5 +1,9 @@
 import type { ChassisLogger } from "@outer-pale/chassis-core";
+import type { FastifyInstance } from "fastify";
+import type { RouteContext } from "../routes.ts";
 import { idHash, type SessionStore } from "../sessions.ts";
+import { postForm } from "./callback.ts";
+import { clearSessionCookie, readCookie, SESSION_COOKIE } from "./cookie.ts";
 import type { PostForm, Tokens } from "./refresh.ts";
 
 /** Ends the person's Keycloak session from the helper. True when Keycloak's session is gone. */
@@ -53,4 +57,32 @@ export function signOut<T extends Tokens>(options: {
     logger.warn({ event: "session.signout.keycloak_failed", session: idHash(id) }, "Keycloak did not end its session");
     return "keycloak-failed";
   };
+}
+
+/**
+ * POST /auth/logout (R1 browser contract): 204 once both sessions are gone, and the web app goes to /signed-out
+ * itself. 502 logout-failed when Keycloak's session may live on. The cookie is cleared either way. The CSRF hook
+ * (OP-431) guards this path: the custom header and the helper's Origin.
+ */
+export function logoutRoute(app: FastifyInstance, context: RouteContext): void {
+  const endSession = signOut({
+    sessions: context.sessions,
+    logger: context.logger,
+    endKeycloakSession: keycloakEndSession({
+      logoutUrl: new URL(`${context.settings.kongUrl}/realms/setpiece/protocol/openid-connect/logout`),
+      clientId: context.settings.clientId,
+      clientSecret: context.secret("keycloak_alpha_web_secret"),
+      post: postForm,
+    }),
+  });
+  app.post("/auth/logout", async (request, reply) => {
+    const result = await endSession(readCookie(request, SESSION_COOKIE));
+    clearSessionCookie(reply);
+    reply.header("cache-control", "no-store");
+    if (result === "signed-out") return reply.code(204).send();
+    return reply
+      .code(502)
+      .type("application/problem+json")
+      .send({ type: "about:blank", title: "Bad Gateway", status: 502, code: "logout-failed" });
+  });
 }

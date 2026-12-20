@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import type { RouteContext } from "../routes.ts";
 import { callbackRoute } from "./callback.ts";
 import { loginRoute, pendingSignIns } from "./login.ts";
+import { logoutRoute } from "./logout.ts";
 import { meRoute } from "./me.ts";
 
 /** Alias to name, from set-piece-project's deploy/tenants.yaml (OP-415: no name in the realm's claim). */
@@ -16,10 +17,11 @@ function organisationNames(file: string): Map<string, string> {
   return names;
 }
 
-/** Sign-in: /auth/login, /auth/callback and /auth/me (OP-430). Refresh and sign-out are OP-436's. */
+/** Sign-in: /auth/login, /auth/callback and /auth/me (OP-430); sign-out: /auth/logout (OP-436). */
 export function authRoutes(app: FastifyInstance, context: RouteContext): void {
   const pending = pendingSignIns();
   loginRoute(app, context, pending);
   callbackRoute(app, context, pending, organisationNames(context.settings.tenantsFile));
   meRoute(app, context);
+  logoutRoute(app, context);
 }
