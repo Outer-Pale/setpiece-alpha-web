@@ -8,7 +8,8 @@ import { checkA11y, checkFirstLoad, expect, fillKeycloakForm, kongUrl, people, t
 test("the helper serves the page to a person signed in through Keycloak", async ({ personPage }) => {
   const page = await personPage("alice");
   const res = await page.goto("/");
-  expect(res?.status()).toBe(200);
+  // Sign-in already loaded "/", so Firefox revalidates it and the helper answers 304 Not Modified.
+  expect([200, 304]).toContain(res?.status());
   await checkFirstLoad(page);
   await checkA11y(page);
 });
