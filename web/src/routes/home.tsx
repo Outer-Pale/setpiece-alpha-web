@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { words } from "@/messages/words";
+import { PageHeading } from "@/shell/page-heading";
 
 // Home (screens.md): a welcome, a link to Examples, and what the alpha can and
 // cannot do. Words from screens.md, "Words for Home, the list and the detail".
 export function Home() {
   return (
     <>
-      <h1 className="text-lg font-medium">{words["home.heading"]}</h1>
+      <PageHeading>{words["home.heading"]}</PageHeading>
       <p>
         <Link to="/examples">{words["home.examples-link"]}</Link>
       </p>

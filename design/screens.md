@@ -119,7 +119,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. OP-457 added `page.title`, the document title of every page, where `{page}` is the page's heading. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|
@@ -170,3 +170,4 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | me.copied | Copied |
 | me.copy-failed | Couldn't copy. Select the id and copy it yourself. |
 | details.build | Build: {build} |
+| page.title | {page} · Setpiece alpha |

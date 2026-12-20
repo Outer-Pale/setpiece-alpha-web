@@ -3,6 +3,7 @@ import { useMe } from "@/api";
 import { Button } from "@/components/ui/button";
 import { words } from "@/messages/words";
 import { useSignOutAndLeave } from "@/session/sign-out";
+import { PageHeading } from "@/shell/page-heading";
 
 // Profile (design/screens.md, AF-06): name and email when the helper has them,
 // the person id exactly as given (sample's share route wants it as is), a copy
@@ -22,7 +23,7 @@ export function Me() {
       );
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-medium">{words["me.heading"]}</h1>
+      <PageHeading>{words["me.heading"]}</PageHeading>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         {me.name !== null && (
           <>

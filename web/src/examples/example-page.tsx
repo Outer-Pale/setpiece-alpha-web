@@ -11,6 +11,7 @@ import { ProblemState } from "./problem-state";
 import { RenameDialog } from "./rename";
 import { ShareDialog } from "./share-dialog";
 import { UnshareDialog } from "./unshare";
+import { PageHeading } from "@/shell/page-heading";
 
 // A 400, 403 or 404 on the read is one state, after one request: the retry
 // policy never repeats these (A6, AF-24; review X-13).
@@ -53,7 +54,7 @@ export function ExamplePage({ id }: { id: string }) {
       const state = catalogue["not-found-or-no-access"]!;
       return (
         <>
-          <h1 className="text-lg font-medium">{state.title}</h1>
+          <PageHeading>{state.title}</PageHeading>
           <p>{state.body}</p>
           <Link to="/examples">{words["action.to-list"]}</Link>
         </>
@@ -65,7 +66,7 @@ export function ExamplePage({ id }: { id: string }) {
   const { name, version, access } = data;
   return (
     <>
-      <h1 className="text-lg font-medium">{name}</h1>
+      <PageHeading>{name}</PageHeading>
       <p>{fill(words["example.version"], { version })}</p>
       <p>{accessWord(access)}</p>
       {(access.change || access.share) && (

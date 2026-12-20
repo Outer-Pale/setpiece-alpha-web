@@ -49,6 +49,7 @@ export const words = {
   "me.copied": "Copied",
   "me.copy-failed": "Couldn't copy. Select the id and copy it yourself.",
   "details.build": "Build: {build}",
+  "page.title": "{page} · Setpiece alpha",
 } as const;
 
 /** Fills `{name}` placeholders. */
