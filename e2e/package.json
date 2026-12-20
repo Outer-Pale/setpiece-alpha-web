@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc -p tsconfig.json && eslint ."
+    "check": "tsc -p tsconfig.json && eslint .",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:"
   }
 }
