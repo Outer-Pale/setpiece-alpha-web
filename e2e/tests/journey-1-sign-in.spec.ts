@@ -53,8 +53,7 @@ test("[A1] journey 1: signed out, sign in as Alice, land on the page asked for, 
   expect(signIns, "a trip to /auth/login after the reload").toEqual([]);
 });
 
-// fixme until OP-436: the helper's /auth/logout lands with silent refresh and sign-out.
-test.fixme("[A1] journey 6, sign-out half: ends on /signed-out, and the next visit asks Keycloak for the password", async ({
+test("[A1] journey 6, sign-out half: ends on /signed-out, and the next visit asks Keycloak for the password", async ({
   personPage,
 }) => {
   const page = await personPage("alice");
