@@ -7,11 +7,16 @@ export const SESSION_COOKIE = "__Host-Http-setpiece_session";
 const SESSION_ATTRIBUTES = "HttpOnly; Secure; SameSite=Strict; Path=/";
 
 /**
- * Binds a callback to the browser that started the sign-in: it holds the sign-in's state. Lax, because the
+ * Binds a callback to the browser that started the sign-in: it holds the states of the browser's most recent
+ * sign-ins, newest first and dot-separated, so two tabs signing in at once both finish (OP-455). Lax, because the
  * redirect back from Keycloak is a cross-site navigation (another scheme and port), which Strict would leave out.
  */
 export const SIGN_IN_COOKIE = "__Host-Http-setpiece_signin";
 const SIGN_IN_ATTRIBUTES = "HttpOnly; Secure; SameSite=Lax; Path=/";
+/** At most this many sign-ins per browser at once; the oldest is dropped first, which keeps the cookie small. */
+export const MAX_SIGN_IN_STATES = 5;
+/** A state as /auth/login makes it: 32 random bytes, base64url. Anything else in the cookie is ignored. */
+const STATE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 /** One cookie's value from the request's Cookie header. */
 export function readCookie(request: FastifyRequest, name: string): string | undefined {
@@ -30,8 +35,16 @@ export function clearSessionCookie(reply: FastifyReply): void {
   reply.header("set-cookie", `${SESSION_COOKIE}=; Max-Age=0; ${SESSION_ATTRIBUTES}`);
 }
 
-export function setSignInCookie(reply: FastifyReply, state: string, maxAgeSeconds: number): void {
-  reply.header("set-cookie", `${SIGN_IN_COOKIE}=${state}; Max-Age=${maxAgeSeconds}; ${SIGN_IN_ATTRIBUTES}`);
+/** The states in the request's sign-in cookie, newest first. */
+export function signInStates(request: FastifyRequest): string[] {
+  return (readCookie(request, SIGN_IN_COOKIE) ?? "").split(".").filter((s) => STATE_SHAPE.test(s));
+}
+
+/** Sets the sign-in cookie to the newest states, or clears it when there are none. */
+export function setSignInCookie(reply: FastifyReply, states: readonly string[], maxAgeSeconds: number): void {
+  const kept = states.slice(0, MAX_SIGN_IN_STATES);
+  if (kept.length === 0) return clearSignInCookie(reply);
+  reply.header("set-cookie", `${SIGN_IN_COOKIE}=${kept.join(".")}; Max-Age=${maxAgeSeconds}; ${SIGN_IN_ATTRIBUTES}`);
 }
 
 export function clearSignInCookie(reply: FastifyReply): void {

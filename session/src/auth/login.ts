@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "../routes.ts";
-import { setSignInCookie } from "./cookie.ts";
+import { setSignInCookie, signInStates } from "./cookie.ts";
 
 /** How long a sign-in may take between /auth/login and /auth/callback. */
 export const SIGN_IN_TTL_MS = 10 * 60_000;
@@ -76,7 +76,8 @@ export function loginRoute(app: FastifyInstance, context: RouteContext, pending:
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
     });
-    setSignInCookie(reply, state, SIGN_IN_TTL_MS / 1000);
+    // Keep the browser's other sign-ins in flight, so a second tab doesn't break the first (OP-455).
+    setSignInCookie(reply, [state, ...signInStates(request)], SIGN_IN_TTL_MS / 1000);
     return reply.header("cache-control", "no-store").redirect(`${authorize}?${query}`, 302);
   });
 }

@@ -4,8 +4,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { RouteContext } from "../routes.ts";
 import type { Profile } from "../sessions.ts";
 import { idHash } from "../sessions.ts";
-import { clearSignInCookie, readCookie, SESSION_COOKIE, setSessionCookie, SIGN_IN_COOKIE } from "./cookie.ts";
-import type { PendingSignIn, PendingSignIns } from "./login.ts";
+import { readCookie, SESSION_COOKIE, setSessionCookie, setSignInCookie, signInStates } from "./cookie.ts";
+import { type PendingSignIn, type PendingSignIns, SIGN_IN_TTL_MS } from "./login.ts";
 
 /** How long the helper waits for Keycloak's token endpoint. */
 const TOKEN_TIMEOUT_MS = 10_000;
@@ -167,11 +167,13 @@ export function callbackRoute(
 
   app.get("/auth/callback", async (request, reply) => {
     const query = request.query as Record<string, unknown>;
-    const browserState = readCookie(request, SIGN_IN_COOKIE);
-    clearSignInCookie(reply);
+    const browserStates = signInStates(request);
+    const given = typeof query.state === "string" ? query.state : undefined;
+    // Drop the given state from the cookie and keep the browser's other sign-ins (OP-455).
+    setSignInCookie(reply, browserStates.filter((s) => s !== given), SIGN_IN_TTL_MS / 1000);
     try {
-      // The state must be the one this browser was given, and is used once whatever happens next.
-      const signIn = typeof query.state === "string" && query.state === browserState ? pending.take(query.state) : undefined;
+      // The state must be one this browser was given, and is used once whatever happens next.
+      const signIn = given !== undefined && browserStates.includes(given) ? pending.take(given) : undefined;
       if (signIn === undefined) throw new Refused("state");
       if (typeof query.code !== "string" || query.code === "") throw new Refused("no code");
       const { tokens, profile } = await exchange(query.code, signIn);
