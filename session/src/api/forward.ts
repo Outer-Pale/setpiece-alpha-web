@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { CSP } from "../headers.ts";
 import { sendProblem } from "../problem.ts";
 
 /**
@@ -37,6 +38,9 @@ const REQUEST_HEADERS = [
 
 /** Response headers the web app needs. Set-Cookie, WWW-Authenticate, Cache-Control and the rest stay at the helper. */
 const RESPONSE_HEADERS = ["content-type", "etag", "location", "retry-after"];
+
+/** JSON and its `+json` kinds, such as Problem JSON: every answer the services' contracts name. */
+const JSON_TYPE = /^application\/([a-z0-9.-]+\+)?json$/;
 
 /** What Kong adds to a 401 when edge-auth refused the token. */
 const EDGE_REFUSAL = 'Bearer realm="setpiece"';
@@ -132,6 +136,13 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
           const value = upstream.get(name);
           if (value === null) continue;
           reply.header(name, name === "location" && value.startsWith("/v1/") ? `/api${value}` : value);
+        }
+        // The answer is on the helper's own origin, so anything a browser could render as a page (HTML, SVG, no
+        // type at all) is sandboxed, which stops its script, and is a download rather than a page (OP-460).
+        const type = (upstream.get("content-type") ?? "").split(";", 1)[0]!.trim().toLowerCase();
+        if (body.length > 0 && !JSON_TYPE.test(type)) {
+          reply.header("content-security-policy", `${CSP}; sandbox`);
+          reply.header("content-disposition", "attachment");
         }
         return reply.send(body);
       },
