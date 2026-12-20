@@ -122,9 +122,12 @@ test("a row that is not go-back has no link back", () => {
 test.each([
   ["2", 2],
   ["0", 0],
-  [new Date(Date.now() + 5_000).toUTCString(), 5],
+  // Built when the test runs, not when test.each loads (CI's load-to-run gap pushed it past the tolerance), and
+  // rounded up to a whole second, since an HTTP date drops the milliseconds.
+  ["an HTTP date 5 s ahead", 5],
   ["soon", undefined],
-])("Retry-After %s is read as %s seconds", (header, seconds) => {
+])("Retry-After %s is read as %s seconds", (value, seconds) => {
+  const header = value === "an HTTP date 5 s ahead" ? new Date(Math.ceil(Date.now() / 1000) * 1000 + 5_000).toUTCString() : value;
   const response = new Response("{}", { status: 429, headers: { "content-type": "application/json", "retry-after": header } });
   const error = toApiError(response, { message: "API rate limit exceeded" });
   if (seconds === undefined) expect(error.retryAfter).toBeUndefined();

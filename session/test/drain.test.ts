@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { freePort, start, waitReady } from "./process.ts";
+import { freePort, start, waitReady, startFiles } from "./process.ts";
 
 test("a request in flight at SIGTERM completes, and the process exits 0 within 20 s", async () => {
   const port = await freePort();
-  const p = start("test/fixtures/slow-server.ts", { PORT: String(port), HOST: "127.0.0.1" });
+  const p = start("test/fixtures/slow-server.ts", { PORT: String(port), HOST: "127.0.0.1", ...startFiles() });
   await waitReady(port);
   expect((await fetch(`http://127.0.0.1:${port}/livez`)).status).toBe(200);
 

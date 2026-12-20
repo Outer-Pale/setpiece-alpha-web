@@ -9,8 +9,24 @@ export interface Session<T> {
   lastSeenAt: number;
 }
 
-/** What the helper keeps per session. Sign-in (OP-430) and refresh (OP-436) add the token fields. */
-export type SessionData = Record<string, unknown>;
+/** Who the person is, from the ID token at sign-in: what /auth/me answers (18 Dec review contract). */
+export interface Profile {
+  /** The token's `sub`. */
+  personId: string;
+  name: string | null;
+  email: string | null;
+  /** The organisation's name, or its alias when tenants.yaml has no name for it. */
+  organisation: string | null;
+}
+
+/** What the helper keeps per session (agreed with OP-436). No ID token: sign-out is back-channel (R1.3). */
+export interface SessionData {
+  accessToken: string;
+  refreshToken: string;
+  /** When the access token expires, in epoch ms. */
+  expiresAt: number;
+  profile: Profile;
+}
 
 export interface SessionStore<T> {
   /** A new session under a fresh 256-bit random id. */
