@@ -1,0 +1,191 @@
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import type { RouteContext } from "../routes.ts";
+import type { Profile } from "../sessions.ts";
+import { idHash } from "../sessions.ts";
+import { clearSignInCookie, readCookie, SESSION_COOKIE, setSessionCookie, SIGN_IN_COOKIE } from "./cookie.ts";
+import type { PendingSignIn, PendingSignIns } from "./login.ts";
+
+/** How long the helper waits for Keycloak's token endpoint. */
+const TOKEN_TIMEOUT_MS = 10_000;
+
+/** Sign-in can't go on: the person starts again (400). */
+class Refused extends Error {}
+/** Keycloak can't be reached or failed: the person tries again shortly (503). */
+class Unavailable extends Error {}
+
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  id_token: string;
+  expires_in: number;
+}
+
+/** POSTs a form and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
+function postForm(url: URL, form: URLSearchParams): Promise<{ status: number; body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const body = form.toString();
+    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const req = send(
+      url,
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "content-length": Buffer.byteLength(body) },
+        timeout: TOKEN_TIMEOUT_MS,
+      },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => (text += chunk));
+        res.on("end", () => {
+          let json: unknown;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            json = undefined;
+          }
+          resolve({ status: res.statusCode ?? 0, body: json });
+        });
+        res.on("error", () => reject(new Unavailable("token response broken")));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", () => reject(new Unavailable("token endpoint unreachable")));
+    req.end(body);
+  });
+}
+
+const isTokenResponse = (b: unknown): b is TokenResponse => {
+  const t = b as Partial<TokenResponse> | undefined;
+  return (
+    typeof t?.access_token === "string" &&
+    typeof t.refresh_token === "string" &&
+    typeof t.id_token === "string" &&
+    typeof t.expires_in === "number"
+  );
+};
+
+/**
+ * The ID token's claims, once its issuer, audience, authorized party, nonce and expiry check out. The signature
+ * is not checked: the token came straight from the token endpoint over TLS (OIDC Core 3.1.3.7 item 6; R1.1).
+ */
+function checkIdToken(idToken: string, expected: { issuer: string; clientId: string; nonce: string; now: number }) {
+  const [, payload, , extra] = idToken.split(".");
+  if (payload === undefined || extra !== undefined) throw new Refused("id token shape");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    throw new Refused("id token shape");
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Refused("id token shape");
+  const claims = parsed as Record<string, unknown>;
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (claims.iss !== expected.issuer) throw new Refused("issuer");
+  if (!aud.includes(expected.clientId)) throw new Refused("audience");
+  if ((aud.length > 1 || claims.azp !== undefined) && claims.azp !== expected.clientId) throw new Refused("azp");
+  if (claims.nonce !== expected.nonce) throw new Refused("nonce");
+  if (typeof claims.exp !== "number" || claims.exp * 1000 <= expected.now) throw new Refused("expired");
+  if (typeof claims.sub !== "string" || claims.sub === "") throw new Refused("subject");
+  return claims as Record<string, unknown> & { sub: string };
+}
+
+/** The organisation claim is keyed by alias (`{"dev": {...}}`, or a list of aliases without attributes). */
+function organisationOf(claim: unknown, names: ReadonlyMap<string, string>): string | null {
+  const alias = Array.isArray(claim) ? claim[0] : claim !== null && typeof claim === "object" ? Object.keys(claim)[0] : undefined;
+  return typeof alias === "string" ? (names.get(alias) ?? alias) : null;
+}
+
+const stringOrNull = (v: unknown) => (typeof v === "string" ? v : null);
+
+/** The helper's own small pages, with no script (review X-6). Words from design/message-catalogue.md. */
+const PAGES = {
+  "sign-in-failed": { status: 400, title: "Sign-in didn't work", body: "Start again from the sign-in page." },
+  unavailable: {
+    status: 503,
+    title: "Temporarily unavailable",
+    body: "Part of Setpiece isn't answering right now. Try again in a few seconds.",
+  },
+} as const;
+
+function page(reply: FastifyReply, key: keyof typeof PAGES): FastifyReply {
+  const { status, title, body } = PAGES[key];
+  return reply
+    .code(status)
+    .header("cache-control", "no-store")
+    .type("text/html; charset=utf-8")
+    .send(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head>` +
+        `<body><h1>${title}</h1><p>${body}</p><p><a href="/auth/login">Sign in again</a></p></body></html>`,
+    );
+}
+
+/**
+ * GET /auth/callback: checks the state against the browser's sign-in cookie, exchanges the code with the client
+ * secret and PKCE verifier at Kong's token endpoint, checks the ID token, keeps the tokens in a new session and
+ * sends the browser back to its page with only the session cookie.
+ */
+export function callbackRoute(
+  app: FastifyInstance,
+  context: RouteContext,
+  pending: PendingSignIns,
+  organisationNames: ReadonlyMap<string, string>,
+): void {
+  const { publicUrl, kongUrl, origin, clientId } = context.settings;
+  const tokenUrl = new URL(`${kongUrl}/realms/setpiece/protocol/openid-connect/token`);
+  const clientSecret = context.secret("keycloak_alpha_web_secret");
+  const issuer = `${publicUrl}/realms/setpiece`;
+
+  async function exchange(code: string, signIn: PendingSignIn): Promise<{ tokens: TokenResponse; profile: Profile }> {
+    const form = new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: `${origin}/auth/callback`,
+      client_id: clientId,
+      client_secret: clientSecret,
+      code_verifier: signIn.verifier,
+    });
+    const { status, body } = await postForm(tokenUrl, form);
+    if (status >= 500 || status === 0) throw new Unavailable(`token endpoint ${status}`);
+    if (status !== 200 || !isTokenResponse(body)) throw new Refused(`token endpoint ${status}`);
+    const claims = checkIdToken(body.id_token, { issuer, clientId, nonce: signIn.nonce, now: Date.now() });
+    return {
+      tokens: body,
+      profile: {
+        personId: claims.sub,
+        name: stringOrNull(claims.name),
+        email: stringOrNull(claims.email),
+        organisation: organisationOf(claims.organization, organisationNames),
+      },
+    };
+  }
+
+  app.get("/auth/callback", async (request, reply) => {
+    const query = request.query as Record<string, unknown>;
+    const browserState = readCookie(request, SIGN_IN_COOKIE);
+    clearSignInCookie(reply);
+    try {
+      // The state must be the one this browser was given, and is used once whatever happens next.
+      const signIn = typeof query.state === "string" && query.state === browserState ? pending.take(query.state) : undefined;
+      if (signIn === undefined) throw new Refused("state");
+      if (typeof query.code !== "string" || query.code === "") throw new Refused("no code");
+      const { tokens, profile } = await exchange(query.code, signIn);
+      const old = readCookie(request, SESSION_COOKIE);
+      if (old !== undefined && old !== "") context.sessions.destroy(old);
+      const session = context.sessions.create({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresAt: Date.now() + tokens.expires_in * 1000,
+        profile,
+      });
+      request.log.info({ event: "signin.completed", session: idHash(session.id) }, "signed in");
+      setSessionCookie(reply, session.id);
+      return reply.header("cache-control", "no-store").redirect(signIn.returnTo, 302);
+    } catch (error) {
+      if (!(error instanceof Refused || error instanceof Unavailable)) throw error;
+      request.log.warn({ event: "signin.failed", reason: error.message }, "sign-in failed");
+      return page(reply, error instanceof Unavailable ? "unavailable" : "sign-in-failed");
+    }
+  });
+}

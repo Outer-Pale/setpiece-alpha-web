@@ -14,6 +14,7 @@ import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } 
 import { CONFIG_FILE, Config, SECRETS } from "./config.ts";
 import { securityHeaders } from "./headers.ts";
 import { healthRoutes } from "./health.ts";
+import { sessionToken } from "./auth/cookie.ts";
 import { registerRoutes, type RouteContext } from "./routes.ts";
 import { memorySessionStore, type SessionData } from "./sessions.ts";
 import { serveWeb, WEB_ROOT } from "./static.ts";
@@ -87,24 +88,28 @@ export interface RunOptions {
   env: Readonly<Record<string, string | undefined>>;
   /** Adds routes after registerRoutes, before the server listens. Tests use it for a slow route. */
   routes?: (app: FastifyInstance, context: RouteContext) => void;
+  /** Where the secret files are; /run/secrets/chassis when left out. Tests pass a temporary directory. */
+  secretsRoot?: string;
 }
 
 /** Loads settings (or prints every error and exits 1), starts the server, and drains on SIGTERM within 20 s. */
 export async function run(options: RunOptions): Promise<FastifyInstance> {
-  const config = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env, secrets: SECRETS });
+  const config = loadConfigOrExit({ schema: Config, file: CONFIG_FILE, env: options.env, secrets: SECRETS,
+    ...(options.secretsRoot === undefined ? {} : { secretsRoot: options.secretsRoot }),
+  });
   const { settings } = config;
   const secrets = Object.fromEntries(SECRETS.map((name) => [name, config.secret(name)]));
   const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel, secrets });
   installReporter(logger);
   const app = await buildApp(logger, sharedLifecycle);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
+  const sessions = memorySessionStore<SessionData>({ logger });
   const context: RouteContext = {
     logger,
-    sessions: memorySessionStore<SessionData>({ logger }),
-    secret: (name) => config.secret(name),
     settings,
-    // No route signs anyone in yet, so there is never a session. Sign-in (OP-430) and refresh (OP-436) replace this.
-    tokenFor: async () => "lapsed",
+    sessions,
+    secret: (name) => config.secret(name),
+    tokenFor: sessionToken(sessions),
   };
   registerRoutes(app, context);
   options.routes?.(app, context);
