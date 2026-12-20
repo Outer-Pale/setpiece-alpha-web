@@ -37,10 +37,13 @@ test("[A7] OpenFGA down: Temporarily unavailable, the typed name kept, and Try a
 
   // The first tries after OpenFGA starts may still fail for a few seconds (the issue's notes), so press
   // Try again until the dialog closes on a saved rename.
+  // Try again is only shown between attempts, and one press can stay pending through the API layer's own
+  // retries (about 7 s), so the button is checked without waiting and the dialog given longer than that chain.
   await expect(async () => {
+    if (await rename.isHidden()) return;
     const retry = rename.getByRole("button", { name: "Try again" });
-    if (await retry.isEnabled().catch(() => false)) await retry.click({ timeout: 1000 });
-    await expect(rename).toBeHidden({ timeout: 5000 });
-  }).toPass({ timeout: 60_000 });
+    if (await retry.isVisible()) await retry.click({ timeout: 1000 });
+    await expect(rename).toBeHidden({ timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
   await expect(page.getByRole("heading", { level: 1, name: typed })).toBeVisible();
 });
