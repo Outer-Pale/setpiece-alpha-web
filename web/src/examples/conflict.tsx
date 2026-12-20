@@ -4,6 +4,7 @@ import type { ApiError } from "@/api";
 import { Input } from "@/components/ui/input";
 import { conflictWords } from "@/messages/conflict-words";
 import { clearDraft } from "@/session/drafts";
+import { PageHeading } from "@/shell/page-heading";
 
 // The edit-conflict flow (design/flow-conflict.md, OP-440), shared by the
 // rename, delete, share and remove-access dialogs.
@@ -58,7 +59,7 @@ export function DeletedState({ id, yourText }: { id: string; yourText?: string |
   }, [id]);
   return (
     <>
-      <h1 className="text-lg font-medium">{conflictWords["deleted.heading"]}</h1>
+      <PageHeading>{conflictWords["deleted.heading"]}</PageHeading>
       <p>{conflictWords["deleted.body"]}</p>
       {yourText !== undefined && (
         <div className="flex flex-col gap-1">

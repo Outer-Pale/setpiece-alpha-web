@@ -53,7 +53,9 @@ test("[OP-444] journey 2: create, rename and delete with the keyboard only", asy
   // Adopt as soon as the example exists, so a later failure still deletes it.
   await page.waitForURL(/\/examples\/[^/]+$/);
   cleanup.adopt(page.url().split("/").pop()!);
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  // OP-457: focus lands on the new example's heading, and the title names it.
+  await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+  await expect(page).toHaveTitle(`${name} · Setpiece alpha`);
 
   // Rename: Escape closes the dialog and gives focus back to its button; then rename for real.
   const rename = page.getByRole("button", { name: "Rename" });
@@ -88,6 +90,9 @@ test("[OP-444] journey 2: create, rename and delete with the keyboard only", asy
   await expectVisibleFocus(confirm);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/examples$/);
+  // OP-457: back on the list, focus is on its heading.
+  await expect(page.getByRole("heading", { level: 1, name: "Examples" })).toBeFocused();
+  await expect(page).toHaveTitle("Examples · Setpiece alpha");
   await expect(page.getByRole("link", { name: renamed })).toHaveCount(0);
 });
 

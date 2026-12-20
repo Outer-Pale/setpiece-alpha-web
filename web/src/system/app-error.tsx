@@ -1,6 +1,7 @@
 import { ApiError } from "@/api";
 import { catalogue, messageFor } from "@/messages/catalogue";
 import { fill, words } from "@/messages/words";
+import { PageHeading } from "@/shell/page-heading";
 
 /**
  * The top-level error boundary's screen (design/screens.md, System states: App
@@ -17,7 +18,7 @@ export function AppError({ error }: { error: unknown }) {
   return (
     <main className="flex flex-col gap-2 p-4">
       <div role="alert" className="flex flex-col gap-2">
-        <h1 className="text-lg font-medium">{message.title}</h1>
+        <PageHeading>{message.title}</PageHeading>
         <p>{message.body}</p>
       </div>
       <pre data-testid="bug-report" className="text-xs whitespace-pre-wrap text-muted-foreground">

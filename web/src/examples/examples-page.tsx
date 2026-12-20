@@ -5,6 +5,7 @@ import { words } from "@/messages/words";
 import { accessWord } from "./access";
 import { CreateDialog } from "./create-dialog";
 import { ProblemState } from "./problem-state";
+import { PageHeading } from "@/shell/page-heading";
 
 // Examples list (design/screens.md), with Create on every state: rows in the API's order, which is newest
 // first (ids are uuidv7), each with Owner or Viewer from its `access` (B5).
@@ -12,7 +13,7 @@ export function ExamplesPage() {
   const examples = useExamples();
   return (
     <>
-      <h1 className="text-lg font-medium">{words["examples.heading"]}</h1>
+      <PageHeading>{words["examples.heading"]}</PageHeading>
       <CreateDialog />
       {examples.isPending ? (
         <div role="status" aria-label={words["examples.loading"]} className="flex flex-col gap-2">
