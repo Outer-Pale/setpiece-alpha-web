@@ -26,8 +26,7 @@ async function signInBackTo(page: Page, who: Person, url: string, action: () => 
     .waitFor({ state: "visible" })
     .then(() => "form" as const);
   // The race's loser may never settle while the test runs; its later rejection is not an error.
-  callback.catch(() => {});
-  form.catch(() => {});
+  for (const wait of [login, keycloak, callback, form]) wait.catch(() => {});
   // Marks this document, so the one the round trip ends on can be told apart (it has the same URL).
   await page.evaluate(() => Object.assign(window, { beforeSignIn: true }));
   await action();
@@ -84,7 +83,7 @@ test("[A8] after sign-out a deep link goes to sign-in and back to that link", as
   await expect(page.getByRole("heading", { level: 1, name: "You are signed out" })).toBeVisible();
 
   const link = `/examples/${example.id}`;
-  await signInBackTo(page, "alice", link, () => page.goto(link));
+  await signInBackTo(page, "alice", link, () => page.goto(link, { waitUntil: "commit" }));
 
   expect(new URL(page.url()).pathname).toBe(link);
   await expect(page.getByRole("heading", { level: 1, name: example.name })).toBeVisible();

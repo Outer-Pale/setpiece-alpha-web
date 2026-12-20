@@ -25,7 +25,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", testIgnore: LAST, use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", testIgnore: LAST, use: { ...devices["Desktop Firefox"] } },
-    { name: "chromium-last", testMatch: LAST, dependencies: ["chromium", "firefox"], use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox-last", testMatch: LAST, dependencies: ["chromium", "firefox"], use: { ...devices["Desktop Firefox"] } },
+    // A7 waits out the client's 503 retries and OpenFGA's restart, past the default 30 s.
+    { name: "chromium-last", testMatch: LAST, timeout: 120_000, dependencies: ["chromium", "firefox"], use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox-last", testMatch: LAST, timeout: 120_000, dependencies: ["chromium", "firefox"], use: { ...devices["Desktop Firefox"] } },
   ],
 });
