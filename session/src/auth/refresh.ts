@@ -65,16 +65,16 @@ export function keycloakRefreshGrant(options: {
 }
 
 /**
- * The access token for a session, refreshed on demand: when less than MARGIN_MS is left, or when forced (Kong
- * refused the token). One refresh at a time per session: concurrent callers share it, so a refresh token is never
- * sent twice, which keeps working if the realm turns on rotation. The newest refresh token is always kept.
+ * The access token for a session, refreshed on demand: when less than MARGIN_MS is left, or when Kong refused the
+ * token the caller sent (`refused`) and the session still holds it; a newer one is returned as is. One refresh at a time per session: concurrent callers share it, so a refresh token is never
+ * sent twice at once, which keeps working if the realm turns on rotation. The newest refresh token is always kept.
  */
 export function tokenSource<T extends Tokens>(options: {
   sessions: SessionStore<T>;
   refresh: RefreshGrant;
   logger: Pick<ChassisLogger, "info" | "warn">;
   clock?: () => number;
-}): (sessionId: string, opts?: { force?: boolean }) => Promise<TokenResult> {
+}): (sessionId: string, opts?: { refused?: string }) => Promise<TokenResult> {
   const { sessions, refresh, logger } = options;
   const clock = options.clock ?? Date.now;
   const inFlight = new Map<string, Promise<TokenResult>>();
@@ -104,7 +104,8 @@ export function tokenSource<T extends Tokens>(options: {
     if (pending !== undefined) return pending;
     const session = sessions.get(id);
     if (session === undefined) return "lapsed";
-    if (!opts?.force && session.data.expiresAt - clock() > MARGIN_MS) return session.data.accessToken;
+    const refused = opts?.refused !== undefined && opts.refused === session.data.accessToken;
+    if (!refused && session.data.expiresAt - clock() > MARGIN_MS) return session.data.accessToken;
     const promise = renew(id, session.data).finally(() => inFlight.delete(id));
     inFlight.set(id, promise);
     return promise;

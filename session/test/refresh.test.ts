@@ -89,9 +89,12 @@ test("each refresh sends the newest refresh token, so rotation would hold", asyn
   expect(t.bodies.map((b) => b.refresh_token)).toEqual(["refresh-0", "refresh-1"]);
 });
 
-test("force refreshes a token that looks valid (Kong refused it)", async () => {
+test("a refused token that looks valid is refreshed; once a newer one is stored, it is returned without a call", async () => {
   const t = await setup(fresh, 50_000);
-  expect(await t.tokenFor(t.session.id, { force: true })).toBe("access-1");
+  expect(await t.tokenFor(t.session.id, { refused: "access-0" })).toBe("access-1");
+  expect(t.bodies).toHaveLength(1);
+  // A second request that was refused with the old token, arriving after the refresh finished.
+  expect(await t.tokenFor(t.session.id, { refused: "access-0" })).toBe("access-1");
   expect(t.bodies).toHaveLength(1);
 });
 

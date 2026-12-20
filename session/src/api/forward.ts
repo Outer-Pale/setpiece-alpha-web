@@ -3,20 +3,23 @@ import { sendProblem } from "../problem.ts";
 
 /**
  * The person's access token for this request (18 Dec T2 review, D-5). "lapsed": there is no live session and
- * the implementation has already cleared the cookie. "unavailable": a token can't be had right now. `force`
- * asks for a fresh token; the refresh work (OP-436) uses it.
+ * the implementation has already cleared the cookie. "unavailable": a token can't be had right now. `refused`
+ * names the token Kong just refused, so the implementation returns a newer one (OP-436).
  */
 export type TokenFor = (
   request: FastifyRequest,
   reply: FastifyReply,
-  opts?: { force?: boolean },
+  opts?: { refused?: string },
 ) => Promise<string | "lapsed" | "unavailable">;
 
 export interface ForwardOptions {
   /** Kong's origin, e.g. https://kong:8443. */
   kongUrl: string;
   tokenFor: TokenFor;
-  /** Above Kong's 16 s service timeout, so Kong's own 504 arrives first, and below the 20 s drain deadline. */
+  /**
+   * Above Kong's 16 s service timeout, so Kong's own 504 arrives first, and below the 20 s drain deadline. One budget
+   * per request: the repeat after an edge refusal gets only what is left of it.
+   */
   timeoutMs?: number;
 }
 
@@ -80,6 +83,7 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
         if (token === "unavailable") return sendProblem(reply, 503, "unavailable", { retryable: true });
 
         const path = target.pathname;
+        const signal = AbortSignal.timeout(timeoutMs);
         const send = async (bearer: string) => {
           const headers: Record<string, string> = { authorization: `Bearer ${bearer}` };
           for (const name of REQUEST_HEADERS) {
@@ -91,7 +95,7 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
             headers,
             body: request.method === "GET" ? undefined : (request.body as Uint8Array<ArrayBuffer> | undefined),
             redirect: "manual",
-            signal: AbortSignal.timeout(timeoutMs),
+            signal,
           });
           return { status: res.status, upstream: res.headers, body: Buffer.from(await res.arrayBuffer()) };
         };
@@ -104,7 +108,7 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
           // (set-piece-project platform/generate/lua/post.lua). Repeating it is safe for every method (T2 review D-4):
           // one forced refresh, one repeat. A second refusal goes to the browser as Kong sent it.
           if (status === 401 && upstream.get("www-authenticate") === EDGE_REFUSAL) {
-            const fresh = await tokenFor(request, reply, { force: true });
+            const fresh = await tokenFor(request, reply, { refused: token });
             if (fresh === "lapsed") return sendProblem(reply, 401, "unauthenticated");
             if (fresh === "unavailable") return sendProblem(reply, 503, "unavailable", { retryable: true });
             ({ status, upstream, body } = await send(fresh));

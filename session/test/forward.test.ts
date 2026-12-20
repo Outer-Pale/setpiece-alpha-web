@@ -249,3 +249,25 @@ test("a forward in flight finishes before close() resolves", async () => {
   app.server.closeIdleConnections();
   await closing;
 });
+
+test("the repeat after an edge refusal gets only what is left of the one timeout budget (OP-436)", async () => {
+  let n = 0;
+  kong.answer((_req, res) => {
+    n += 1;
+    if (n === 1) {
+      setTimeout(() => {
+        res
+          .writeHead(401, { "content-type": "application/problem+json", "www-authenticate": 'Bearer realm="setpiece"' })
+          .end('{"status":401,"code":"unauthenticated"}');
+      }, 200);
+    }
+    // The repeat never answers.
+  });
+  const started = Date.now();
+  const res = await fetch(`${base}/api/v1/examples`, { headers: { ...CSRF, cookie: "sid=good" } });
+  const took = Date.now() - started;
+  expect(res.status).toBe(504);
+  expect(kong.seen).toHaveLength(2);
+  // timeoutMs is 300: one budget, not 200 ms plus a fresh 300 ms.
+  expect(took).toBeLessThan(450);
+});
