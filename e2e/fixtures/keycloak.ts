@@ -8,7 +8,12 @@ import { password, people, type Person } from "./people.ts";
  */
 export async function fillKeycloakForm(page: Page, who: Person): Promise<void> {
   await page.locator("#username").fill(people[who]);
-  await page.locator("#kc-login").click();
+  // Firefox now and then drops this click on the first Keycloak page after the helper's redirect: the button
+  // shows its hover, but no submit event fires and no POST leaves the browser (OP-462). Submitting the form
+  // itself runs the same submit handler and POST without depending on that click being delivered.
+  await page.locator("#kc-form-login").evaluate((form: HTMLFormElement) => {
+    form.requestSubmit(form.querySelector<HTMLButtonElement>("#kc-login"));
+  });
   await page.locator("#password").fill(password());
   await page.locator("#kc-login").click();
   // After a good password Keycloak navigates away; after a bad one it shows the form again with an error.
