@@ -147,7 +147,8 @@ export function callbackRoute(
       code_verifier: signIn.verifier,
     });
     const { status, body } = await postForm(tokenUrl, form);
-    if (status >= 500 || status === 0) throw new Unavailable(`token endpoint ${status}`);
+    // A 429 is Kong's rate limit, which passes in a moment (OP-461).
+    if (status >= 500 || status === 0 || status === 429) throw new Unavailable(`token endpoint ${status}`);
     // Keycloak refusing the helper's own client is a deployment fault, so signing in again can't help (RFC 6749 §5.2).
     // Only these fixed codes reach the log, never the response body.
     const error = (body as { error?: unknown } | undefined)?.error;

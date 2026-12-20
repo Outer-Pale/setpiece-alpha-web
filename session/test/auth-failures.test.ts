@@ -166,6 +166,14 @@ test("Keycloak rejecting the helper's own client gives the 503 unavailable page 
   }
 });
 
+test("Kong rate-limiting the token call gives the 503 unavailable page, not the 400 sign-in page (OP-461)", async () => {
+  const bodies = [JSON.stringify({ message: "API rate limit exceeded" }), ""];
+  for (const body of bodies) {
+    handler = (_form, res) => res.writeHead(429, { "content-type": "application/json" }).end(body);
+    expectPage(await signIn(await helper(asUrl)), 503, "Temporarily unavailable");
+  }
+});
+
 test("a malformed ID token gives the 400 sign-in page, not a 500, and no token reaches the page or the logs", async () => {
   const before = lines.length;
   const bad: (() => string)[] = [

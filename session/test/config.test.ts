@@ -10,3 +10,10 @@ test("bad settings stop the process and list every error", async () => {
   expect(out).toContain("/logLevel");
   expect(out).toContain("/host");
 });
+
+test("an http:// KONG_URL stops the process: the client secret and the unsigned ID token travel to it (OP-460)", async () => {
+  const p = start("src/main.ts", { KONG_URL: "http://kong:8443" });
+  const code = await p.exited;
+  expect(code).not.toBe(0);
+  expect(p.output()).toContain("/kongUrl");
+});
