@@ -45,6 +45,13 @@ export class Api {
     return example;
   }
 
+  /** The examples this person can read, newest first (the API returns at most 50). */
+  async listExamples(): Promise<Example[]> {
+    const res = await this.http.get("/v1/examples");
+    expect(res.status(), await res.text()).toBe(200);
+    return (await res.json()) as Example[];
+  }
+
   /** Deletes after the test an example made some other way, such as through the page. */
   adopt(id: string): void {
     this.made.set(id, 0);
