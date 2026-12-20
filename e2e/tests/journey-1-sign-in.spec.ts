@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, fillKeycloakForm, kongUrl, people, test } from "../fixtures/test.ts";
+import { expect, fillKeycloakForm, kongUrl, submitUsername, test } from "../fixtures/test.ts";
 
 // Journey 1 (OP-442): a signed-out person opens a page, signs in through Keycloak, lands on the page they asked
 // for, creates an example, reloads and is still signed in. Visible words are copied from design/ (screens.md,
@@ -68,7 +68,6 @@ test("[A1] journey 6, sign-out half: ends on /signed-out, and the next visit ask
   // rather than coming straight back, and it goes on to ask for the password.
   await page.goto("/examples");
   await expectKeycloakForm(page);
-  await page.locator("#username").fill(people.alice);
-  await page.locator("#kc-login").click();
+  await submitUsername(page, "alice");
   await expect(page.locator("#password")).toBeVisible();
 });

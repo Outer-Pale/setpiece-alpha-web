@@ -7,13 +7,7 @@ import { password, people, type Person } from "./people.ts";
  * repeated wrong passwords, so a refused password throws at once and nothing tries again.
  */
 export async function fillKeycloakForm(page: Page, who: Person): Promise<void> {
-  await page.locator("#username").fill(people[who]);
-  // Firefox now and then drops this click on the first Keycloak page after the helper's redirect: the button
-  // shows its hover, but no submit event fires and no POST leaves the browser (OP-462). Submitting the form
-  // itself runs the same submit handler and POST without depending on that click being delivered.
-  await page.locator("#kc-form-login").evaluate((form: HTMLFormElement) => {
-    form.requestSubmit(form.querySelector<HTMLButtonElement>("#kc-login"));
-  });
+  await submitUsername(page, who);
   await page.locator("#password").fill(password());
   await page.locator("#kc-login").click();
   // After a good password Keycloak navigates away; after a bad one it shows the form again with an error.
@@ -26,6 +20,19 @@ export async function fillKeycloakForm(page: Page, who: Person): Promise<void> {
   if (outcome === "refused") {
     throw new Error(`Keycloak refused the password for ${people[who]}: stopping before the account locks`);
   }
+}
+
+/**
+ * Types a person's username on Keycloak's first page and submits it. Firefox now and then drops a click on
+ * Sign In on the first Keycloak page after the helper's redirect: the button shows its hover, but no submit
+ * event fires and no POST leaves the browser (OP-462). Submitting the form itself runs the same submit
+ * handler and POST without depending on that click being delivered.
+ */
+export async function submitUsername(page: Page, who: Person): Promise<void> {
+  await page.locator("#username").fill(people[who]);
+  await page.locator("#kc-form-login").evaluate((form: HTMLFormElement) => {
+    form.requestSubmit(form.querySelector<HTMLButtonElement>("#kc-login"));
+  });
 }
 
 /** Signs a person in through the session helper: /auth/login sends the browser to Keycloak and back. */
