@@ -38,6 +38,6 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect } from "@playwright/test";
-export { signIn, fillKeycloakForm } from "./keycloak.ts";
+export { signIn, fillKeycloakForm, submitUsername } from "./keycloak.ts";
 export { checkA11y, checkFirstLoad } from "./warnings.ts";
 export { people, kongUrl, type Person } from "./people.ts";
