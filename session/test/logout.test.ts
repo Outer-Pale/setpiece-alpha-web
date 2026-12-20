@@ -71,14 +71,18 @@ test.each([
   expect(t.sessions.get(t.session.id)).toBeUndefined();
 });
 
-test("with no session, or an unknown one, logout is signed out and calls nobody", async () => {
+test("with no session cookie, logout is signed out and calls nobody", async () => {
   const t = await setup(() => ({ status: 204 }));
   expect(await t.signOut(undefined)).toBe("signed-out");
-  expect(await t.signOut("unknown")).toBe("signed-out");
   expect(t.bodies).toHaveLength(0);
-  expect(await t.signOut(t.session.id)).toBe("signed-out");
-  expect(await t.signOut(t.session.id)).toBe("signed-out");
-  expect(t.bodies).toHaveLength(1);
+});
+
+test("a cookie naming a session the helper no longer has (a restart) says Keycloak's may live on, and calls nobody", async () => {
+  const t = await setup(() => ({ status: 204 }));
+  expect(await t.signOut("gone-after-restart")).toBe("keycloak-failed");
+  expect(t.bodies).toHaveLength(0);
+  expect(t.lines.join("\n")).toContain("session.signout.unknown");
+  expect(t.lines.join("\n")).not.toContain("gone-after-restart");
 });
 
 test("logs carry no token, secret or session id", async () => {

@@ -37,8 +37,10 @@ export function keycloakEndSession(options: {
 
 /**
  * Signs a session out: the helper's session goes first, whatever Keycloak says, then Keycloak's. "keycloak-failed"
- * means the helper's session is gone but Keycloak's may live on (502 logout-failed). With no session there is
- * nothing to end, so signing out twice is safe.
+ * means the helper's session is gone but Keycloak's may live on (502 logout-failed). With no cookie there is
+ * nothing to end. A cookie naming a session the helper doesn't have (sessions are lost on restart) is
+ * "keycloak-failed" too: the helper holds no refresh token to end Keycloak's session with, so the person is told to
+ * sign in and out again (OP-459).
  */
 export function signOut<T extends Tokens>(options: {
   sessions: SessionStore<T>;
@@ -48,7 +50,11 @@ export function signOut<T extends Tokens>(options: {
   const { sessions, endKeycloakSession, logger } = options;
   return async (id) => {
     const session = id === undefined ? undefined : sessions.get(id);
-    if (id === undefined || session === undefined) return "signed-out";
+    if (id === undefined) return "signed-out";
+    if (session === undefined) {
+      logger.warn({ event: "session.signout.unknown", session: idHash(id) }, "no session to sign out; Keycloak's may live on");
+      return "keycloak-failed";
+    }
     sessions.destroy(id);
     if (await endKeycloakSession(session.data.refreshToken)) {
       logger.info({ event: "session.signed_out", session: idHash(id) }, "signed out");

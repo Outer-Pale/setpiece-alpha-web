@@ -125,6 +125,16 @@ test("logout with no session is 204 and calls nobody", async () => {
   expect(t.calls).toHaveLength(0);
 });
 
+test("logout with a cookie the helper no longer knows (after a restart): 502 logout-failed, cookie cleared, nobody called", async () => {
+  const t = await setup({ status: 204 });
+  t.sessions.destroy(t.session.id);
+  const res = await t.app.inject({ method: "POST", url: "/auth/logout", headers: t.headers });
+  expect(res.statusCode).toBe(502);
+  expect(res.json()).toMatchObject({ status: 502, code: "logout-failed" });
+  expect(clearsCookie(res.headers["set-cookie"])).toBe(true);
+  expect(t.calls).toHaveLength(0);
+});
+
 test("/auth/me on an idle-lapsed session is 401 unauthenticated with the cookie cleared", async () => {
   const t = await setup({ status: 204 });
   t.advance(1_800_001);
