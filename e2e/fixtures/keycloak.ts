@@ -8,12 +8,18 @@ import { password, people, type Person } from "./people.ts";
  */
 export async function fillKeycloakForm(page: Page, who: Person): Promise<void> {
   await page.locator("#username").fill(people[who]);
-  // Firefox once dropped this submit: the click landed and no request left the page (e2e run 50568107967 on
-  // main, A9). So submit again while still on the username page, which checks no password and can't lock.
+  // Firefox once dropped this submit: the click landed, the button stayed enabled and no request left the page
+  // (e2e run 50568107967 on main, A9). So click again while the username page is still showing with Sign In
+  // enabled. A submit that did go out disables the button (the form's onsubmit), so a slow one is never clicked
+  // twice, and a click can't land on the password page's button, which shares the id.
   const passwordField = page.locator("#password");
-  const onUsernamePage = () => new URL(page.url()).pathname.endsWith("/openid-connect/auth");
-  for (let tries = 0; tries === 0 || (tries < 3 && onUsernamePage() && !(await passwordField.isVisible())); tries++) {
-    await page.locator("#kc-login").click();
+  const signIn = page.locator("#kc-login");
+  const dropped = async () =>
+    new URL(page.url()).pathname.endsWith("/openid-connect/auth") &&
+    !(await passwordField.isVisible()) &&
+    (await signIn.isEnabled());
+  for (let tries = 0; tries === 0 || (tries < 3 && (await dropped())); tries++) {
+    await signIn.click(tries === 0 ? {} : { timeout: 5_000 });
     await passwordField.waitFor({ timeout: 5_000 }).catch(() => undefined);
   }
   await passwordField.fill(password());
