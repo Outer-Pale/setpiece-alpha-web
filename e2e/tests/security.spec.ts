@@ -31,7 +31,7 @@ test("[A9] [AN-01] after sign-in no token is in storage, cookies, globals or any
   const origin = new URL(baseURL!).origin;
   const bodies = collectBodies(page, origin);
   await signIn(page, "alice", "/examples");
-  // Visit every page that asks the helper something: who I am (/auth/me) and the list and detail (/api).
+  // Visit pages that ask the helper something: who I am (/auth/me) and the list (/api).
   await expect(page.getByTestId("person-name")).toHaveText("Alice Example");
   await page.goto("/me");
   await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
@@ -72,7 +72,11 @@ test("[A9] [AN-01] after sign-in no token is in storage, cookies, globals or any
   expect(reachable.cookie).not.toContain(SESSION_COOKIE);
 
   const received = await Promise.all(bodies);
-  expect(received.length, "no response bodies were collected").toBeGreaterThan(0);
+  // The bodies that could carry a token must have been read, or the scan below proves nothing.
+  for (const path of ["/auth/me", "/api/v1/examples"]) {
+    const read = received.filter((r) => new URL(r.url).pathname === path && r.body !== "");
+    expect(read.length, `no body read for ${path}`).toBeGreaterThan(0);
+  }
   for (const { url, body } of received) {
     expect(JWT_SHAPE.test(body), `a JWT-shaped string in the body of ${new URL(url).pathname}`).toBe(false);
   }
@@ -106,13 +110,16 @@ test("[AN-04] the page's content policy allows same-origin scripts only, and an 
   const outcome = await page.evaluate(
     () =>
       new Promise<{ ran: boolean; blocked: string | undefined }>((resolve) => {
-        let blocked: string | undefined;
-        document.addEventListener("securitypolicyviolation", (e) => (blocked = e.effectiveDirective));
+        const ran = () => (window as { __inlineRan?: boolean }).__inlineRan === true;
+        // The violation event is queued as a task: settle when it comes, or after 5 s without it.
+        const timer = setTimeout(() => resolve({ ran: ran(), blocked: undefined }), 5000);
+        document.addEventListener("securitypolicyviolation", (e) => {
+          clearTimeout(timer);
+          resolve({ ran: ran(), blocked: e.effectiveDirective });
+        });
         const script = document.createElement("script");
         script.textContent = "window.__inlineRan = true";
         document.head.append(script);
-        // The violation event is queued as a task, so give it one turn of the loop.
-        setTimeout(() => resolve({ ran: (window as { __inlineRan?: boolean }).__inlineRan === true, blocked }), 100);
       }),
   );
   expect(outcome.ran, "the inline script ran").toBe(false);
@@ -150,6 +157,7 @@ test("[AN-02] a POST to /api/v1/examples from another origin, with the session c
   // And the browser's own cross-site attempt: a form on another origin posting to the helper. SameSite keeps the
   // cookie back and the helper refuses the request without the header. 127.0.0.1 is another site than localhost,
   // and unlike a made-up host name Firefox doesn't upgrade it to https; the route answers before the helper does.
+  expect(new URL(origin).hostname, "the helper must be on localhost for 127.0.0.1 to be another site").toBe("localhost");
   const evil = `http://127.0.0.1:${new URL(origin).port}/evil`;
   await page.route(evil, (route) =>
     route.fulfill({
@@ -164,6 +172,8 @@ test("[AN-02] a POST to /api/v1/examples from another origin, with the session c
     page.goto(evil, { waitUntil: "commit" }),
   ]);
   expect(refused.status()).toBe(403);
+  const sent = (await refused.request().allHeaders())["cookie"] ?? "";
+  expect(sent, "SameSite let the session cookie go with a cross-site form").not.toContain(SESSION_COOKIE);
 });
 
 test("[A6] an unreadable example shows the not-available state after one request, and Kong answers 404 for a random id", async ({
@@ -186,8 +196,9 @@ test("[A6] an unreadable example shows the not-available state after one request
     await bob.goto(`/examples/${id}`);
     await expect(bob.getByRole("heading", { name: "Example not available", level: 1 })).toBeVisible();
     await expect(bob.getByText("It may have been deleted, or it hasn't been shared with you.")).toBeVisible();
-    // Focus and reconnect must not send it again (OP-434 review): wait out a refetch window, then count.
-    await bob.evaluate(() => window.dispatchEvent(new Event("focus")));
+    // Coming back to the tab must not send it again (OP-434 review): TanStack Query v5 refetches on
+    // visibilitychange, so fire one, wait out the first retry delay (1 s), then count.
+    await bob.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await bob.waitForTimeout(1500);
     expect(reads, `requests for ${path}`).toEqual(["GET"]);
   }

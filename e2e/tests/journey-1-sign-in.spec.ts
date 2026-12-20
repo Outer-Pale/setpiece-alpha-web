@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, fillKeycloakForm, kongUrl, test } from "../fixtures/test.ts";
+import { expect, fillKeycloakForm, kongUrl, people, test } from "../fixtures/test.ts";
 
 // Journey 1 (OP-442): a signed-out person opens a page, signs in through Keycloak, lands on the page they asked
 // for, creates an example, reloads and is still signed in. Visible words are copied from design/ (screens.md,
@@ -38,11 +38,19 @@ test("[A1] journey 1: signed out, sign in as Alice, land on the page asked for, 
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 
   await page.goto("/examples");
+  // Still signed in after a reload: /auth/me answers 200 and nothing goes back to /auth/login (Keycloak's own
+  // session would otherwise bring the browser straight back signed in, hiding a lost session cookie).
+  const signIns: string[] = [];
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/auth/login") signIns.push(req.url());
+  });
+  const me = page.waitForResponse((res) => new URL(res.url()).pathname === "/auth/me");
   await page.reload();
-  // Still signed in: no trip to Keycloak, the shell shows Alice, and the new example is listed.
+  expect((await me).status()).toBe(200);
   expect(new URL(page.url()).pathname).toBe("/examples");
   await expect(page.getByTestId("person-name")).toHaveText("Alice Example");
   await expect(page.getByRole("link", { name })).toBeVisible();
+  expect(signIns, "a trip to /auth/login after the reload").toEqual([]);
 });
 
 // fixme until OP-436: the helper's /auth/logout lands with silent refresh and sign-out.
@@ -59,7 +67,7 @@ test.fixme("[A1] journey 6, sign-out half: ends on /signed-out, and the next vis
   // rather than coming straight back, and it goes on to ask for the password.
   await page.goto("/examples");
   await expectKeycloakForm(page);
-  await page.locator("#username").fill("test-dev");
+  await page.locator("#username").fill(people.alice);
   await page.locator("#kc-login").click();
   await expect(page.locator("#password")).toBeVisible();
 });
