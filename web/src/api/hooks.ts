@@ -163,12 +163,15 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * after the cache is updated, while the screen is still mounted.
  */
 function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSuccess?: (result: Result, input: Input) => void) {
-  const mutation = useMutation(options);
   const running = useRef(false);
+  // `running` is cleared on the mutation itself, not on this `mutate` call: a
+  // reset() while it is pending (a dialog closed mid-save) drops the call's own
+  // callbacks, which would leave every later action ignored.
+  const mutation = useMutation({ ...options, onSettled: () => void (running.current = false) });
   const run = (action: Action<Input>) => {
     if (running.current) return;
     running.current = true;
-    mutation.mutate(action, { onSettled: () => (running.current = false), onSuccess: (result) => onSuccess?.(result, action.input) });
+    mutation.mutate(action, { onSuccess: (result) => onSuccess?.(result, action.input) });
   };
   // A conflict or a bug is not retried: the person (or the app) decides again.
   const retriable = mutation.error && mutation.error.kind !== "conflict" && mutation.error.kind !== "bug";

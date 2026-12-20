@@ -48,7 +48,7 @@ beforeEach(() => {
     const next = answers.shift();
     if (next === undefined) throw new Error("fake fetch: no answer left");
     if (next instanceof Error) throw next;
-    return next;
+    return await next;
   });
 });
 afterEach(() => {
@@ -199,4 +199,25 @@ test("unshare: Cancel sends nothing", async () => {
   pressInDialog(shareWords["share.cancel"]);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(requests).toHaveLength(1);
+});
+
+test("share: Cancel while saving, then share again: the second share is sent (review finding)", async () => {
+  await openDetail();
+  press(shareWords["share.submit"]);
+  typeId(BOB);
+  let release!: (r: Response) => void;
+  const held = new Promise<Response>((resolve) => (release = resolve));
+  answers.push(held as unknown as Response);
+  pressInDialog(shareWords["share.submit"]);
+  await waitFor(() => expect(sent("POST")).toHaveLength(1));
+  pressInDialog(shareWords["share.cancel"]);
+  answers.push(read(2));
+  release(changed(2));
+  await screen.findByText(fill(words["example.version"], { version: 2 }));
+  press(shareWords["share.submit"]);
+  typeId(BOB);
+  answers.push(changed(3), read(3));
+  pressInDialog(shareWords["share.submit"]);
+  expect(await screen.findByText(fill(shareWords["share.done"], { id: BOB }))).toBeTruthy();
+  expect(sent("POST")).toHaveLength(2);
 });
