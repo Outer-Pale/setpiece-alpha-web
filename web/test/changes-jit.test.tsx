@@ -3,7 +3,8 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { exampleKeys, useCreateExample } from "../src/api/hooks";
+import type { Etag } from "../src/api/etag";
+import { exampleKeys, useCreateExample, useDeleteExample } from "../src/api/hooks";
 import { createQueryClient } from "../src/api/retry";
 import { CreateDialog } from "../src/examples/create-dialog";
 import { ExamplePage } from "../src/examples/example-page";
@@ -69,7 +70,6 @@ function openCreate() {
   press(words["action.create"]);
 }
 const submitCreate = () => fireEvent.click(screen.getAllByRole("button", { name: words["action.create"] }).at(-1)!);
-const confirmDelete = () => fireEvent.click(screen.getAllByRole("button", { name: words["action.delete"] }).at(-1)!);
 
 async function openDetail() {
   answers.push(example("a", 1));
@@ -125,16 +125,17 @@ test("rename: after a successful rename, renaming again sends the new ETag and a
 });
 
 test("delete: a double-click on Delete sends one DELETE", async () => {
-  await openDetail();
-  press(words["action.delete"]);
-  let answer!: (response: Response) => void;
-  answers.push(new Promise<Response>((resolve) => (answer = resolve)));
-  confirmDelete();
-  confirmDelete();
-  await waitFor(() => expect(sent("DELETE")).toHaveLength(1));
-  answers.push(json(200, []));
-  answer(json(200, { id: ID, version: 2 }));
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/examples" }));
+  // Called twice before any render, so the busy button cannot hide a missing
+  // guard (the page re-renders when a change is sent, OP-440).
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useDeleteExample(), { wrapper });
+  answers.push(json(200, { id: ID, version: 2 }), json(200, []));
+  const input = { id: ID, etag: '"1"' as Etag };
+  act(() => {
+    result.current.mutate(input);
+    result.current.mutate(input);
+  });
+  await waitFor(() => expect(result.current.status).toBe("success"));
   expect(sent("DELETE")).toHaveLength(1);
 });
 
