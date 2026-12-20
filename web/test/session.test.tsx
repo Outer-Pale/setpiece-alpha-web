@@ -98,6 +98,19 @@ test("loading: the shell frame with no name, no organisation and no page", async
   expect(await screen.findByText("the page")).toBeTruthy();
 });
 
+test("OP-458 the skip link comes first and moves focus to main; the sidebar is a navigation landmark", async () => {
+  shell();
+  await screen.findByText("the page");
+  const skip = screen.getByRole("link", { name: words["shell.skip"] });
+  const focusable = document.querySelectorAll("a[href], button:not([tabindex='-1'])");
+  expect(focusable[0]).toBe(skip);
+  fireEvent.click(skip);
+  expect(document.activeElement).toBe(screen.getByRole("main"));
+  expect(location.hash).toBe("");
+  expect(screen.getByRole("navigation").contains(screen.getByTestId("org-name"))).toBe(true);
+  expect(screen.getByRole("navigation").contains(screen.getByTestId("build-stamp"))).toBe(true);
+});
+
 test("U10 null organisation and name: no organisation shown, the person menu is labelled with the email", async () => {
   routes["GET /auth/me"] = () => json(200, { ...ALICE, name: null, organisation: null });
   shell();
