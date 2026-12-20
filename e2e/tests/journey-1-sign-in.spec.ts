@@ -38,6 +38,8 @@ test("[A1] journey 1: signed out, sign in as Alice, land on the page asked for, 
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 
   await page.goto("/examples");
+  // Let this load's own /auth/me settle first, so the wait below can only see the reload's.
+  await expect(page.getByRole("link", { name })).toBeVisible();
   // Still signed in after a reload: /auth/me answers 200 and nothing goes back to /auth/login (Keycloak's own
   // session would otherwise bring the browser straight back signed in, hiding a lost session cookie).
   const signIns: string[] = [];

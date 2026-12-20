@@ -158,6 +158,12 @@ test("[AN-02] a POST to /api/v1/examples from another origin, with the session c
   // cookie back and the helper refuses the request without the header. 127.0.0.1 is another site than localhost,
   // and unlike a made-up host name Firefox doesn't upgrade it to https; the route answers before the helper does.
   expect(new URL(origin).hostname, "the helper must be on localhost for 127.0.0.1 to be another site").toBe("localhost");
+  // The control for the cookie check below: a same-origin request does list the session cookie in its headers.
+  const [sameSite] = await Promise.all([
+    page.waitForRequest((req) => new URL(req.url()).pathname === "/auth/me"),
+    page.goto("/examples"),
+  ]);
+  expect((await sameSite.allHeaders())["cookie"] ?? "", "no cookie on a same-origin request").toContain(SESSION_COOKIE);
   const evil = `http://127.0.0.1:${new URL(origin).port}/evil`;
   await page.route(evil, (route) =>
     route.fulfill({
@@ -196,9 +202,10 @@ test("[A6] an unreadable example shows the not-available state after one request
     await bob.goto(`/examples/${id}`);
     await expect(bob.getByRole("heading", { name: "Example not available", level: 1 })).toBeVisible();
     await expect(bob.getByText("It may have been deleted, or it hasn't been shared with you.")).toBeVisible();
-    // Coming back to the tab must not send it again (OP-434 review): TanStack Query v5 refetches on
-    // visibilitychange, so fire one, wait out the first retry delay (1 s), then count.
-    await bob.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    // Coming back to the tab must not send it again (OP-434 review): TanStack Query v5's focusManager listens
+    // for visibilitychange on window (a real tab switch bubbles there from document), so fire it on window,
+    // wait out the first retry delay (500 ms, web/src/api/retry.ts) with room to spare, then count.
+    await bob.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await bob.waitForTimeout(1500);
     expect(reads, `requests for ${path}`).toEqual(["GET"]);
   }
