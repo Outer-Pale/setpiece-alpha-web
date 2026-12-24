@@ -107,8 +107,8 @@ The package is private unless you make it public in the organisation's package s
 ### 3. Coolify
 
 1. New resource, Docker Compose, from the public repository `https://github.com/Outer-Pale/setpiece-alpha-web`, branch `main`, compose file `/compose.coolify.yaml`.
+2. On the `session` service, set the domain with the container's port: `https://<the alpha's domain>:8080`.
 3. Set these environment variables, adding any that Coolify does not list (it may not list `SETPIECE_DIR`, which only the volumes use; without it the start fails with "bind source path does not exist"):
-3. Set the environment variables Coolify lists:
 
    | Variable | Value |
    | --- | --- |
