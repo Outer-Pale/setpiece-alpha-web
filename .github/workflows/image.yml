@@ -1,0 +1,60 @@
+name: image
+
+# Publishes the session helper's image, with the web app inside, for Coolify (OP-464): every push to main as
+# ghcr.io/outer-pale/setpiece-alpha-web:main and :sha-<commit>, and every v* tag as :<tag>. The build is the ci
+# workflow's image job (the package token only as a BuildKit secret, so it is in no layer).
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/outer-pale/setpiece-alpha-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to ghcr.io (the chassis base image in, this image out)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Build the helper image
+        env:
+          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build -f session/Dockerfile --secret id=npm,env=NPM_TOKEN --build-arg COMMIT="${GITHUB_SHA::7}" \
+            --label "org.opencontainers.image.source=$SOURCE" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:sha-${GITHUB_SHA::7}" .
+      - name: Push it
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then
+            tags=("$REF_NAME")
+          else
+            tags=("sha-${GITHUB_SHA::7}" main)
+          fi
+          for t in "${tags[@]}"; do
+            docker tag "$IMAGE:sha-${GITHUB_SHA::7}" "$IMAGE:$t"
+            docker push "$IMAGE:$t"
+          done
+          echo "pushed $IMAGE@$(docker inspect -f '{{index .RepoDigests 0}}' "$IMAGE:${tags[0]}" | cut -d@ -f2) as ${tags[*]}"

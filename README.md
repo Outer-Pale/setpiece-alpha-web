@@ -62,6 +62,63 @@ pnpm --filter e2e exec playwright install --with-deps chromium firefox   # --wit
 pnpm --filter e2e test   # needs ../set-piece-project beside this checkout; one worker: Kong rate-limits per client address
 ```
 
+## Deploy on Coolify
+
+The alpha deploys as one image, `ghcr.io/outer-pale/setpiece-alpha-web` (the web app and the session helper), which the `image` workflow publishes on every push to `main` as `:main` and `:sha-<commit>`, and on every `v*` tag as that tag. Coolify runs it from `compose.coolify.yaml` and gives it its HTTPS domain. The Setpiece platform runs beside it on the same server, deployed by set-piece-project's `scripts/deploy` (or `scripts/up`) as usual, and the helper reaches Kong on the platform's `setpiece_edge` network. `scripts/coolify-check <tag>` runs the image from that file as Coolify will, and CI runs it on every change.
+
+### 1. The platform
+
+Deploy a set-piece-project release that has the alpha's client in its realm (OP-463, after `v1.0.0-rc.4`). Coolify's proxy holds port 443, so Kong publishes 8443. In the platform checkout's `.env` (here `/opt/stacks/set-piece-project`), before `scripts/deploy <version>`:
+
+```sh
+KONG_PUBLISH_PORT=8443
+PUBLIC_URL=https://<server name>:8443
+ALPHA_WEB_ORIGIN=https://<the alpha's domain>
+```
+
+`PUBLIC_URL` is where browsers reach Keycloak's sign-in pages. Kong serves the certificate `scripts/secrets-init` made, so browsers warn on the sign-in page until you trust `secrets/kong_tls.crt` on each machine. The helper trusts it already, by its name `kong`.
+
+A deployed realm has no people. Make each one in an organisation from `deploy/tenants.yaml` (passwords need 12 or more characters):
+
+```sh
+cd /opt/stacks/set-piece-project
+read -rs PASSWORD   # the new person's password, then Enter
+docker exec -i -e ADMIN_PASSWORD="$(cat secrets/keycloak_admin_password)" -e PASSWORD="$PASSWORD" \
+  -e NEW_USERNAME=alice -e FIRST=Alice -e LAST=Example -e EMAIL=alice@example.com -e ORGANISATION=Development \
+  setpiece-keycloak-1 bash <<'SH'
+set -eu
+kc=/opt/keycloak/bin/kcadm.sh
+$kc config credentials --server http://localhost:8080 --realm master --user admin --password "$ADMIN_PASSWORD" > /dev/null
+$kc create users -r setpiece -s username="$NEW_USERNAME" -s enabled=true -s emailVerified=true \
+  -s firstName="$FIRST" -s lastName="$LAST" -s email="$EMAIL"
+$kc set-password -r setpiece --username "$NEW_USERNAME" --new-password "$PASSWORD"
+user=$($kc get users -r setpiece -q username="$NEW_USERNAME" -q exact=true --fields id --format csv --noquotes)
+org=$($kc get organizations -r setpiece -q search="$ORGANISATION" --fields id --format csv --noquotes)
+$kc create "organizations/$org/members" -r setpiece -b "\"$user\""
+SH
+```
+
+### 2. The image
+
+The package is private unless you make it public in the organisation's package settings. If it stays private, log the server's Docker in once with a token that has `read:packages`: `docker login ghcr.io -u <your GitHub login>`.
+
+### 3. Coolify
+
+1. New resource, Docker Compose, from the public repository `https://github.com/Outer-Pale/setpiece-alpha-web`, branch `main`, compose file `/compose.coolify.yaml`.
+2. On the `session` service, set the domain with the container's port: `https://<the alpha's domain>:8080`.
+3. Set the environment variables Coolify lists:
+
+   | Variable | Value |
+   | --- | --- |
+   | `ORIGIN` | `https://<the alpha's domain>`, the same as the platform's `ALPHA_WEB_ORIGIN` |
+   | `PUBLIC_URL` | the platform's `PUBLIC_URL` |
+   | `SETPIECE_DIR` | the platform checkout, such as `/opt/stacks/set-piece-project` |
+   | `ALPHA_IMAGE_TAG` | optional: `main` by default, or `sha-<commit>` or a `v*` tag to pin one build |
+
+4. Deploy. Coolify waits for the image's health check; then open the domain and sign in.
+
+Redeploying in Coolify pulls the newest `:main`. Sessions live only in the helper's memory, so a redeploy or restart signs everyone out.
+
 ## Develop
 
 Node 26 and pnpm through corepack:
