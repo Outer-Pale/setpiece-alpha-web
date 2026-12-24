@@ -1,6 +1,6 @@
 # The alpha on Coolify (OP-464): the one published image (web app and session helper), beside a Setpiece platform
 # that scripts/deploy runs on the same server. Coolify's proxy gives it its HTTPS domain; the setup is in the README,
-# "Deploy on Coolify". Coolify asks for each required ${...:?} below; SETPIECE_DIR is the platform checkout on the server.
+# "Deploy on Coolify". Coolify lists each ${...} below; SETPIECE_DIR is the platform checkout on the server.
 services:
   session:
     image: ghcr.io/outer-pale/setpiece-alpha-web:${ALPHA_IMAGE_TAG:-main}
@@ -22,9 +22,23 @@ services:
       NODE_EXTRA_CA_CERTS: /run/secrets/chassis/kong_tls.crt
     volumes:
       # The client secret and Kong's certificate, as the platform's secrets-init wrote them, and the organisation names.
-      - ${SETPIECE_DIR:?}/secrets/keycloak_alpha_web_secret:/run/secrets/chassis/keycloak_alpha_web_secret:ro
-      - ${SETPIECE_DIR:?}/secrets/kong_tls.crt:/run/secrets/chassis/kong_tls.crt:ro
-      - ${SETPIECE_DIR:?}/deploy/tenants.yaml:/config/tenants.yaml:ro
+      # Long syntax with create_host_path false: Coolify takes plain ${SETPIECE_DIR} here, and leaves files it must not
+      # create or copy alone, so a missing file fails the start.
+      - type: bind
+        source: ${SETPIECE_DIR}/secrets/keycloak_alpha_web_secret
+        target: /run/secrets/chassis/keycloak_alpha_web_secret
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SETPIECE_DIR}/secrets/kong_tls.crt
+        target: /run/secrets/chassis/kong_tls.crt
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SETPIECE_DIR}/deploy/tenants.yaml
+        target: /config/tenants.yaml
+        read_only: true
+        bind: { create_host_path: false }
 networks:
   edge:
     name: setpiece_edge

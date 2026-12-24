@@ -19,7 +19,7 @@ docker network inspect setpiece_edge > /dev/null 2>&1 || docker network create s
 printf 'services:\n  session:\n    ports: ["127.0.0.1:4100:8080"]\n' > "$d/ports.yaml"
 export ALPHA_IMAGE_TAG SETPIECE_DIR=$d ORIGIN=https://alpha.example.test PUBLIC_URL=https://setpiece.example.test:8443
 c=(docker compose -p coolify-check -f compose.coolify.yaml -f "$d/ports.yaml")
-trap '"${c[@]}" down > /dev/null 2>&1' EXIT
+trap '"${c[@]}" down > /dev/null 2>&1; rm -rf "$d"' EXIT
 "${c[@]}" up -d --wait --wait-timeout 90 || { "${c[@]}" logs; exit 1; }
 uid=$(docker top coolify-check-session-1 -eo pid,uid | awk 'NR > 1 { print $2 }' | sort -u)
 echo "healthy, uid $uid"; [ "$uid" = 65532 ]

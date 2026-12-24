@@ -64,7 +64,7 @@ pnpm --filter e2e test   # needs ../set-piece-project beside this checkout; one 
 
 ## Deploy on Coolify
 
-The alpha deploys as one image, `ghcr.io/outer-pale/setpiece-alpha-web` (the web app and the session helper), which the `image` workflow publishes on every push to `main` as `:main` and `:sha-<commit>`, and on every `v*` tag as that tag. Coolify runs it from `compose.coolify.yaml` and gives it its HTTPS domain. The Setpiece platform runs beside it on the same server, deployed by set-piece-project's `scripts/deploy` (or `scripts/up`) as usual, and the helper reaches Kong on the platform's `setpiece_edge` network. `scripts/coolify-check <tag>` runs the image from that file as Coolify will, and CI runs it on every change.
+The alpha deploys as one image, `ghcr.io/outer-pale/setpiece-alpha-web` (the web app and the session helper), which the `image` workflow publishes for each commit on `main` once its `ci` run passes, as `:main` and `:sha-<commit>`, and for every `v*` tag as that tag. Coolify runs it from `compose.coolify.yaml` and gives it its HTTPS domain. The Setpiece platform runs beside it on the same server, deployed by set-piece-project's `scripts/deploy` (or `scripts/up`) as usual, and the helper reaches Kong on the platform's `setpiece_edge` network. `scripts/coolify-check <tag>` runs the image from that file as Coolify will, and CI runs it on every change.
 
 ### 1. The platform
 
@@ -76,14 +76,15 @@ PUBLIC_URL=https://<server name>:8443
 ALPHA_WEB_ORIGIN=https://<the alpha's domain>
 ```
 
-`PUBLIC_URL` is where browsers reach Keycloak's sign-in pages. Kong serves the certificate `scripts/secrets-init` made, so browsers warn on the sign-in page until you trust `secrets/kong_tls.crt` on each machine. The helper trusts it already, by its name `kong`.
+`PUBLIC_URL` is where browsers reach Keycloak's sign-in pages. Kong serves the certificate `scripts/secrets-init` made, so browsers warn on the sign-in page until you trust `secrets/kong_tls.crt` on each machine. The helper trusts it already, by its name `kong`. Keep that certificate: a real one would not name `kong`, and the helper's calls to Kong would then fail TLS.
 
 A deployed realm has no people. Make each one in an organisation from `deploy/tenants.yaml` (passwords need 12 or more characters):
 
 ```sh
 cd /opt/stacks/set-piece-project
-read -rs PASSWORD   # the new person's password, then Enter
-docker exec -i -e ADMIN_PASSWORD="$(cat secrets/keycloak_admin_password)" -e PASSWORD="$PASSWORD" \
+read -rs PASSWORD && export PASSWORD   # the new person's password, then Enter
+ADMIN_PASSWORD=$(cat secrets/keycloak_admin_password) && export ADMIN_PASSWORD
+docker exec -i -e ADMIN_PASSWORD -e PASSWORD \
   -e NEW_USERNAME=alice -e FIRST=Alice -e LAST=Example -e EMAIL=alice@example.com -e ORGANISATION=Development \
   setpiece-keycloak-1 bash <<'SH'
 set -eu
@@ -93,9 +94,10 @@ $kc create users -r setpiece -s username="$NEW_USERNAME" -s enabled=true -s emai
   -s firstName="$FIRST" -s lastName="$LAST" -s email="$EMAIL"
 $kc set-password -r setpiece --username "$NEW_USERNAME" --new-password "$PASSWORD"
 user=$($kc get users -r setpiece -q username="$NEW_USERNAME" -q exact=true --fields id --format csv --noquotes)
-org=$($kc get organizations -r setpiece -q search="$ORGANISATION" --fields id --format csv --noquotes)
+org=$($kc get organizations -r setpiece -q search="$ORGANISATION" -q exact=true --fields id --format csv --noquotes)
 $kc create "organizations/$org/members" -r setpiece -b "\"$user\""
 SH
+unset PASSWORD ADMIN_PASSWORD
 ```
 
 ### 2. The image
@@ -117,7 +119,7 @@ The package is private unless you make it public in the organisation's package s
 
 4. Deploy. Coolify waits for the image's health check; then open the domain and sign in.
 
-Redeploying in Coolify pulls the newest `:main`. Sessions live only in the helper's memory, so a redeploy or restart signs everyone out.
+Redeploying in Coolify pulls the newest `:main`. Sessions live only in the helper's memory, so a redeploy or restart signs everyone out. Kong rate-limits by client address, and every browser reaches it through the helper's one address, so all users share one limit.
 
 ## Develop
 
