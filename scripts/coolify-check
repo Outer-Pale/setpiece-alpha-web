@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs the alpha image from compose.coolify.yaml as Coolify will (OP-464), with stand-ins for the platform files it
+# mounts, and checks it is healthy, runs as uid 65532, serves the CSP, signs in on PUBLIC_URL with the redirect on
+# ORIGIN, and refuses a write from another origin. Nothing signs in.
+#   scripts/coolify-check <tag of ghcr.io/outer-pale/setpiece-alpha-web>
+set -Eeuo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+[ $# -eq 1 ] || { echo "usage: scripts/coolify-check <image tag>" >&2; exit 2; }
+ALPHA_IMAGE_TAG=$1
+# Stand-ins for the platform checkout's files that compose.coolify.yaml mounts; nothing here signs in.
+d=$(mktemp -d)
+mkdir -p "$d/secrets" "$d/deploy"
+printf 'ci-client-secret' > "$d/secrets/keycloak_alpha_web_secret"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -subj /CN=kong -days 1 -out "$d/secrets/kong_tls.crt" 2>/dev/null
+printf 'tenants:\n  - alias: dev\n    name: Development\n' > "$d/deploy/tenants.yaml"
+chmod 0444 "$d"/secrets/* "$d/deploy/tenants.yaml"
+docker network inspect setpiece_edge > /dev/null 2>&1 || docker network create setpiece_edge > /dev/null
+# Coolify's proxy reaches the helper on 8080; here a published port stands in for it.
+printf 'services:\n  session:\n    ports: ["127.0.0.1:4100:8080"]\n' > "$d/ports.yaml"
+export ALPHA_IMAGE_TAG SETPIECE_DIR=$d ORIGIN=https://alpha.example.test PUBLIC_URL=https://setpiece.example.test:8443
+c=(docker compose -p coolify-check -f compose.coolify.yaml -f "$d/ports.yaml")
+trap '"${c[@]}" down > /dev/null 2>&1; rm -rf "$d"' EXIT
+"${c[@]}" up -d --wait --wait-timeout 90 || { "${c[@]}" logs; exit 1; }
+uid=$(docker top coolify-check-session-1 -eo pid,uid | awk 'NR > 1 { print $2 }' | sort -u)
+echo "healthy, uid $uid"; [ "$uid" = 65532 ]
+# The app is served under the strict CSP.
+curl -sf --noproxy '*' -D "$d/h" -o /dev/null http://127.0.0.1:4100/
+grep -qi "^content-security-policy: .*script-src 'self';" "$d/h"; echo "CSP served"
+# Sign-in goes to the platform's Keycloak with the redirect on the Coolify origin.
+loc=$(curl -s --noproxy '*' -o /dev/null -w '%{redirect_url}' http://127.0.0.1:4100/auth/login)
+echo "sign-in redirect: ${loc%%\?*}"
+[[ "$loc" == "https://setpiece.example.test:8443/realms/setpiece/protocol/openid-connect/auth?"* ]]
+[[ "$loc" == *"redirect_uri=https%3A%2F%2Falpha.example.test%2Fauth%2Fcallback"* ]]
+# A write from another origin is refused; the CSRF check reads ORIGIN.
+code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'x-setpiece-csrf: 1' -H 'origin: https://other.example.test' http://127.0.0.1:4100/api/v1/examples)
+echo "foreign-origin write: $code"; [ "$code" = 403 ]
+echo "compose.coolify.yaml: all checks passed"

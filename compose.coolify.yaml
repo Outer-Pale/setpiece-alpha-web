@@ -1,0 +1,45 @@
+# The alpha on Coolify (OP-464): the one published image (web app and session helper), beside a Setpiece platform
+# that scripts/deploy runs on the same server. Coolify's proxy gives it its HTTPS domain; the setup is in the README,
+# "Deploy on Coolify". Coolify lists each ${...} below; SETPIECE_DIR is the platform checkout on the server.
+services:
+  session:
+    image: ghcr.io/outer-pale/setpiece-alpha-web:${ALPHA_IMAGE_TAG:-main}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["8080"]
+    # Coolify's own network reaches the helper for the domain; setpiece_edge reaches Kong as https://kong:8443.
+    networks: [default, edge]
+    environment:
+      # The app's HTTPS origin, as set on the service's domain in Coolify: the Origin every non-GET must carry, and
+      # the redirect URI's origin. The platform's ALPHA_WEB_ORIGIN must be the same value.
+      ORIGIN: ${ORIGIN:?}
+      # The browser's Keycloak origin: the platform's PUBLIC_URL, which is also every token's issuer origin.
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      # Node trusts Kong's certificate, which names kong, for the /api forward and the token calls.
+      NODE_EXTRA_CA_CERTS: /run/secrets/chassis/kong_tls.crt
+    volumes:
+      # The client secret and Kong's certificate, as the platform's secrets-init wrote them, and the organisation names.
+      # Long syntax with create_host_path false: Coolify takes plain ${SETPIECE_DIR} here, and leaves files it must not
+      # create or copy alone, so a missing file fails the start.
+      - type: bind
+        source: ${SETPIECE_DIR}/secrets/keycloak_alpha_web_secret
+        target: /run/secrets/chassis/keycloak_alpha_web_secret
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SETPIECE_DIR}/secrets/kong_tls.crt
+        target: /run/secrets/chassis/kong_tls.crt
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SETPIECE_DIR}/deploy/tenants.yaml
+        target: /config/tenants.yaml
+        read_only: true
+        bind: { create_host_path: false }
+networks:
+  edge:
+    name: setpiece_edge
+    external: true

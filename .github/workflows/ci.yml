@@ -39,7 +39,7 @@ jobs:
             echo "::error::an action above is not pinned by a 40-character commit SHA"; exit 1
           fi
       - name: Shell scripts pass shellcheck (OP-432)
-        run: shellcheck -x scripts/alpha-up scripts/alpha-down
+        run: shellcheck -x scripts/alpha-up scripts/alpha-down scripts/coolify-check
       - run: pnpm install --frozen-lockfile
       - name: Type-check and lint
         run: pnpm -r check
@@ -119,3 +119,7 @@ jobs:
           docker logs web-session
           echo "exit code: $code"
           [ "$code" = 0 ]
+      - name: The image runs from compose.coolify.yaml as Coolify will (OP-464)
+        run: |
+          docker tag web-session:ci ghcr.io/outer-pale/setpiece-alpha-web:ci
+          scripts/coolify-check ci
