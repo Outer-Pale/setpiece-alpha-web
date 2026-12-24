@@ -54,12 +54,16 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
             tags=("$REF_NAME")
           else
-            tags=("sha-${SHA::7}" main)
+            tags=("sha-${SHA::7}")
+            # ci runs can finish out of order: move :main only if this commit is still main's tip.
+            tip=$(git ls-remote "$SOURCE" refs/heads/main | cut -f1)
+            if [ "$tip" = "$SHA" ]; then tags+=(main); else echo "main is now $tip, so :main stays"; fi
           fi
           for t in "${tags[@]}"; do
             docker tag "$IMAGE:sha-${SHA::7}" "$IMAGE:$t"
