@@ -22,6 +22,7 @@ Shows the navigation (Examples live; Floors, Projects and Library "Coming later"
 | Loading | (not in the spec's inventory) Before `/auth/me` answers on first load | The shell frame with no name or organisation yet | Wait | T3-04 |
 | Name or organisation missing | (not in the spec's inventory) `/auth/me` returns `name`, `email` or `organisation` as `null` (the ID token carries no name or email today; review "Every fact checks out") | Person menu labelled with the email, or "Your account" if both are missing; no organisation name | Everything as usual | T3-04 |
 | Sign-in stalled | (not in the spec's inventory) T3-04's loop guard: sign-in returned to the app but `/auth/me` still answers 401 | Catalogue key `sign-in-stalled` | Sign in again | T3-04 |
+| Account not set up | (not in the spec's inventory; People and access plan, 1.8) Any API call answers `no-organization`: the person signed in, but is in no organisation | A page in place of the shell, with no navigation, because nothing in it would work: catalogue row `no-organization` with its title as the page heading, the contact line when a contact is set, and the details line | Sign out (words `action.sign-out`), which ends on Signed out | Plan 1.8 |
 
 ## Home
 
@@ -99,7 +100,7 @@ Shows, at `/signed-out`, outside the shell, that the person is signed out and a 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Default | After Sign out, the post-logout redirect from Keycloak | "You are signed out" and "Sign in again" | Sign in again, which goes to `/` | T3-04 |
-| Sign-in failed | (not in the spec's inventory) The callback refused the code or the ID token (400), or Keycloak could not be reached (503). Served by the helper, not the app: a small HTML page with no script (review X-6) | The title and body of catalogue row `sign-in-failed` or `unavailable`, and a link to `/auth/login` | Sign in again | T2-03 |
+| Sign-in failed | (not in the spec's inventory) The callback refused the code or the ID token (400), or Keycloak could not be reached (503). Served by the helper, not the app: a small HTML page with no script (review X-6) | The title and body of catalogue row `sign-in-failed` or `unavailable`, the contact line when a contact is set (plan 1.10), and a link to `/auth/login` | Sign in again | T2-03 |
 
 ## System states
 
@@ -119,7 +120,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. OP-458 added `shell.skip`, the skip link that is the first Tab stop on every shell page. OP-457 added `page.title`, the document title of every page, where `{page}` is the page's heading. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. OP-458 added `shell.skip`, the skip link that is the first Tab stop on every shell page. OP-457 added `page.title`, the document title of every page, where `{page}` is the page's heading. The People and access plan's 1.7 added `contact.help`, where `{contact}` is the operator's contact setting (`design/sign-in-pages.md`, Contact); `design/message-catalogue.md` says which messages show it. Harry has not approved them yet: change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|
@@ -172,3 +173,4 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | details.build | Build: {build} |
 | shell.skip | Skip to content |
 | page.title | {page} · Setpiece alpha |
+| contact.help | Need help? Contact {contact}. |

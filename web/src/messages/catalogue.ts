@@ -2,7 +2,7 @@
 // test/messages.test.ts keeps the two equal.
 import type { ApiError } from "@/api";
 
-export type Action = "retry" | "sign-in" | "go-back" | "report" | "none";
+export type Action = "retry" | "sign-in" | "sign-out" | "go-back" | "report" | "none";
 export type Message = { title: string; body: string; action: Action };
 
 export const catalogue: Record<string, Message> = {
@@ -10,6 +10,7 @@ export const catalogue: Record<string, Message> = {
   "sign-in-stalled": { title: "Sign-in did not complete", body: "Your browser may be blocking this site's cookies. Sign in once more, and report it if it happens again.", action: "sign-in" },
   "sign-in-failed": { title: "Sign-in didn't work", body: "Start again from the sign-in page.", action: "sign-in" },
   "logout-failed": { title: "Sign-out may not have finished", body: "You are signed out of this app, but maybe not everywhere. Sign in and sign out again to finish.", action: "sign-in" },
+  "no-organization": { title: "Your account isn't set up", body: "You are signed in, but your account isn't in an organisation yet. Ask the person who gave you your account to add you, then sign out and sign in again.", action: "sign-out" },
   "forbidden": { title: "You can't do this", body: "You don't have permission to do this. If you think you should, ask the example's owner.", action: "go-back" },
   "not-found": { title: "Not found", body: "The page or item you asked for isn't here. Go back to your examples.", action: "go-back" },
   "not-found-or-no-access": { title: "Example not available", body: "It may have been deleted, or it hasn't been shared with you.", action: "go-back" },
