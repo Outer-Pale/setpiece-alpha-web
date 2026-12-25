@@ -56,7 +56,7 @@ export function retrySignIn() {
 export function onApiError(error: unknown) {
   if (!(error instanceof ApiError)) return;
   if (error.status === 401) signInAgain();
-  if (error.code === "no-organization") setNoOrganization(error);
+  if (error.code.replaceAll("_", "-") === "no-organization") setNoOrganization(error);
 }
 
 export const useSignInStalled = () => useSyncExternalStore(subscribe, () => stalled);

@@ -7,6 +7,7 @@ import { useExample } from "../src/api";
 import { createQueryClient } from "../src/api/retry";
 import { CreateDialog } from "../src/examples/create-dialog";
 import { ExamplePage } from "../src/examples/example-page";
+import { ExamplesPage } from "../src/examples/examples-page";
 import { RenameDialog } from "../src/examples/rename";
 import type { Etag } from "../src/api";
 import { catalogue } from "../src/messages/catalogue";
@@ -312,6 +313,36 @@ test("1.8 no organisation in /auth/me but the list answers something else: the s
   shell();
   expect(await screen.findByText("the page")).toBeTruthy();
   expect(screen.queryByText(catalogue["no-organization"]!.title)).toBeNull();
+});
+
+const listReads = () => requests.filter((r) => r.url.endsWith("/api/v1/examples")).length;
+const later = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+test.each([
+  ["an organisation", ALICE, 1],
+  ["no organisation", NO_ORG, 2],
+])("1.8 the Examples page in the shell, %s: a refused list settles on You can't do this", async (_, me, reads) => {
+  routes["GET /auth/me"] = () => json(200, me);
+  routes["GET /api/v1/examples"] = async () => (await new Promise((resolve) => setTimeout(resolve, 10)), problem(403, "forbidden"));
+  shell(<ExamplesPage />);
+  await screen.findByText(catalogue["forbidden"]!.title);
+  await later();
+  expect(screen.getByText(catalogue["forbidden"]!.title)).toBeTruthy();
+  expect(listReads()).toBe(reads);
+});
+
+test("1.8 the Examples page in the shell, an organisation: one read, the loading state shows, the heading stays mounted", async () => {
+  let answer!: (r: Response) => void;
+  routes["GET /api/v1/examples"] = () => new Promise((resolve) => (answer = resolve));
+  shell(<ExamplesPage />);
+  const heading = await screen.findByRole("heading", { level: 1, name: words["examples.heading"] });
+  await waitFor(() => expect(answer).toBeTypeOf("function"));
+  expect(screen.getByRole("status", { name: words["examples.loading"] })).toBeTruthy();
+  answer(json(200, []));
+  await screen.findByText(words["examples.empty.title"]);
+  await later();
+  expect(screen.getByRole("heading", { level: 1 })).toBe(heading);
+  expect(listReads()).toBe(1);
 });
 
 test("1.8 with an organisation, no extra call is made", async () => {
