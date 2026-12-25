@@ -6,7 +6,7 @@ The pages and states below were read off Keycloak 26.8.2, the platform's version
 
 ## How to use the tables
 
-- `key` is Keycloak's own message key. The theme sets it in `login/messages/messages_en.properties`, or `email/messages/messages_en.properties` for the email. Pages keep Keycloak's own templates, except for the contact line.
+- `key` is Keycloak's own message key. The theme sets it in `login/messages/messages_en.properties`, or `email/messages/messages_en.properties` for the email. Pages keep Keycloak's own templates, except for the contact line, which the theme adds with a key of its own, `contactHelp`, and `{0}` in place of `{contact}`.
 - `{0}` and `{3}` are Keycloak's placeholders. Keycloak reads these values as Java message formats, so write each apostrophe twice in the properties file (`isn''t`).
 - "Setpiece alpha" is the app's name, as in the app's page titles. It is written out because the realm has no display name, and Keycloak would show `setpiece`.
 
@@ -50,7 +50,8 @@ Faults in the platform's own set-up, such as a wrong return address (`invalidPar
 
 Found while checking the pages, for the plans that build them:
 
-- **Two answers show whether an account exists.** Forgotten password for an account with no email address, and a sign-in with a turned-off account's username (before any password), both go to the "Can't continue" page, while an unknown username does not. Plan 1.5 says a reset must not reveal this, so every account needs an email address, and the turned-off case needs a decision.
+- **Two answers show whether an account exists.** Forgotten password for an account with no email address, and a sign-in with a turned-off account's username (before any password), both go to the "Can't continue" page, while an unknown username does not. Plan 1.5 says a reset must not reveal this, so every account needs an email address. Without one the words are wrong too: the person typed no password, but `invalidUserMessage` is shared with the wrong-password case. For the turned-off account, the plan needs a decision.
+- **Response time can show it too.** Keycloak sends the email before it answers. With the mail server stopped, the first reset for a real account took 10 seconds, against 0.1 for an unknown one. A test mail server on the same machine showed no clear difference, but a slower real one could. Plan 1.5 should measure it with the real provider or send the email in the background.
 - **"Password changed" and "Can't continue" have no link back to the app** until the realm gives the app's client a base URL. Then Keycloak adds `backToApplication` to both.
 - **The reset link lasts 5 minutes** by default, which is short for a slow email. Plan 1.5 can lengthen it; the words follow by themselves.
 - **A mail server that is down looks like success** to the person, so only an alert can show it.
