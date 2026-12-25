@@ -119,7 +119,7 @@ The package is private unless you make it public in the organisation's package s
 
 4. Deploy. Coolify waits for the image's health check; then open the domain and sign in.
 
-Redeploying in Coolify pulls the newest `:main`. Sessions live only in the helper's memory, so a redeploy or restart signs everyone out. Kong rate-limits by client address, and every browser reaches it through the helper's one address, so all users share one limit.
+Redeploying in Coolify pulls the newest `:main`. Sessions live only in the helper's memory, so a redeploy or restart signs everyone out. Kong rate-limits by client address. With this file the helper has one address for every browser, so all users share one limit. In set-piece-project's own Coolify stack (its `docs/coolify.md`) each browser address has its own limit: `TRUSTED_PROXIES` there tells the helper which proxy may name the browser, and Kong is set to trust the helper.
 
 ## Develop
 

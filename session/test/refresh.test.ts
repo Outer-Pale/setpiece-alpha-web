@@ -49,7 +49,8 @@ async function setup(answer: Parameters<typeof fakeTokenEndpoint>[0], expiresInM
   const sessions = memorySessionStore<Tokens & { profile: string }>({ logger, clock, idleMs: 1_800_000, absoluteMs: 36_000_000 });
   const session = sessions.create({ accessToken: "access-0", refreshToken: "refresh-0", expiresAt: now + expiresInMs, profile: "p" });
   const refresh = keycloakRefreshGrant({ post, tokenUrl: new URL(endpoint.url), clientId: "setpiece-alpha-web", clientSecret: "s3cret" });
-  const tokenFor = tokenSource({ sessions, refresh, logger, clock });
+  const source = tokenSource({ sessions, refresh, logger, clock });
+  const tokenFor = (id: string, opts?: { refused?: string }) => source(id, "127.0.0.1", opts);
   return { ...endpoint, sessions, session, tokenFor, lines, advance: (ms: number) => (now += ms) };
 }
 

@@ -12,6 +12,11 @@ export const Config = Type.Object({
    * the client secret goes to the token endpoint, and the callback trusts the ID token for coming over TLS (OP-460).
    */
   kongUrl: Type.String({ pattern: "^https://[^/]+$", default: "https://kong:8443" }),
+  /**
+   * The proxies in front of the helper, as addresses or CIDR ranges with commas between (TRUSTED_PROXIES). Only a
+   * connection from one of them can name the browser's address in X-Forwarded-For. Empty: the browser connects itself.
+   */
+  trustedProxies: Type.String({ pattern: "^([0-9a-fA-F.:]+(/[0-9]+)?(,[0-9a-fA-F.:]+(/[0-9]+)?)*)?$", default: "" }),
   logLevel: Type.Union(
     ["fatal", "error", "warn", "info", "debug", "trace"].map((l) => Type.Literal(l)),
     { default: "info" },

@@ -67,7 +67,8 @@ export function upstreamUrl(kongUrl: string, rawUrl: string): URL | undefined {
  * `/api/*` to Kong with `/api` removed, the person's token added, and method, query and body unchanged (OP-431).
  * No retry of a failure: it is reported once, and the web app owns retries and idempotency keys. The one repeat is
  * after Kong refuses the token (OP-436). The CSRF check (csrf.ts) runs before this route, so a refused request
- * never reads the session or reaches Kong.
+ * never reads the session or reaches Kong. X-Forwarded-For names the browser's address, for Kong's speed limit; Kong
+ * believes it only where it is set to trust the helper (set-piece-project scripts/coolify-up).
  */
 export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): void {
   const { kongUrl, tokenFor, timeoutMs = 17_000 } = options;
@@ -91,7 +92,7 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
         const path = target.pathname;
         const signal = AbortSignal.timeout(timeoutMs);
         const send = async (bearer: string) => {
-          const headers: Record<string, string> = { authorization: `Bearer ${bearer}` };
+          const headers: Record<string, string> = { authorization: `Bearer ${bearer}`, "x-forwarded-for": request.ip };
           for (const name of REQUEST_HEADERS) {
             const value = request.headers[name];
             if (typeof value === "string") headers[name] = value;

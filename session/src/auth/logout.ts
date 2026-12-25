@@ -6,8 +6,8 @@ import { postForm } from "./callback.ts";
 import { clearSessionCookie, readCookie, SESSION_COOKIE } from "./cookie.ts";
 import type { PostForm, Tokens } from "./refresh.ts";
 
-/** Ends the person's Keycloak session from the helper. True when Keycloak's session is gone. */
-export type EndKeycloakSession = (refreshToken: string) => Promise<boolean>;
+/** Ends the person's Keycloak session from the helper, for the browser at `address`. True when Keycloak's session is gone. */
+export type EndKeycloakSession = (refreshToken: string, address: string) => Promise<boolean>;
 
 /**
  * R1.3's back-channel logout: the helper posts its client credentials and the session's refresh token to
@@ -21,11 +21,12 @@ export function keycloakEndSession(options: {
   clientSecret: string;
   post: PostForm;
 }): EndKeycloakSession {
-  return async (refreshToken) => {
+  return async (refreshToken, address) => {
     try {
       const { status, body } = await options.post(
         options.logoutUrl,
         new URLSearchParams({ client_id: options.clientId, client_secret: options.clientSecret, refresh_token: refreshToken }),
+        address,
       );
       if (status >= 200 && status < 300) return true;
       return status === 400 && (body as { error?: unknown } | undefined)?.error === "invalid_grant";
@@ -47,9 +48,9 @@ export function signOut<T extends Tokens>(options: {
   sessions: SessionStore<T>;
   endKeycloakSession: EndKeycloakSession;
   logger: Pick<ChassisLogger, "info" | "warn">;
-}): (sessionId: string | undefined) => Promise<"signed-out" | "keycloak-failed"> {
+}): (sessionId: string | undefined, address: string) => Promise<"signed-out" | "keycloak-failed"> {
   const { sessions, endKeycloakSession, logger } = options;
-  return async (id) => {
+  return async (id, address) => {
     const session = id === undefined ? undefined : sessions.get(id);
     if (id === undefined || id === "") return "signed-out";
     if (session === undefined) {
@@ -58,7 +59,7 @@ export function signOut<T extends Tokens>(options: {
       return "keycloak-failed";
     }
     sessions.destroy(id);
-    if (await endKeycloakSession(session.data.refreshToken)) {
+    if (await endKeycloakSession(session.data.refreshToken, address)) {
       logger.info({ event: "session.signed_out", session: idHash(id) }, "signed out");
       return "signed-out";
     }
@@ -84,7 +85,7 @@ export function logoutRoute(app: FastifyInstance, context: RouteContext): void {
     }),
   });
   app.post("/auth/logout", async (request, reply) => {
-    const result = await endSession(readCookie(request, SESSION_COOKIE));
+    const result = await endSession(readCookie(request, SESSION_COOKIE), request.ip);
     clearSessionCookie(reply);
     reply.header("cache-control", "no-store");
     if (result === "signed-out") return reply.code(204).send();
