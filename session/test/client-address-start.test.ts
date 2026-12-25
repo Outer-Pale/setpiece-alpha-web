@@ -12,7 +12,7 @@ test("TRUSTED_PROXIES from the environment reaches the running helper", async ()
     },
   });
   try {
-    const { port } = app.addresses()[0]!;
+    const { port } = app.server.address() as { port: number };
     const res = await fetch(`http://127.0.0.1:${port}/test-address`, { headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.7" } });
     expect(await res.json()).toEqual({ address: "203.0.113.7" });
   } finally {
