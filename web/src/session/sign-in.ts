@@ -3,7 +3,8 @@ import { ApiError } from "@/api";
 
 // The 401 rule (AF-01, AF-02, AF-24): any 401 from /auth/me or /api sends the
 // browser to sign in once, and the helper brings it back to the same path. A
-// 403 is never a session problem. Registered on the query client in main.tsx.
+// 403 is never a session problem, but `no-organization` stops the whole app
+// (plan 1.8). Registered on the query client in main.tsx.
 
 /** sessionStorage key: when the last sign-in redirect started (A9: a time, nothing else). */
 export const SIGN_IN_MARKER = "alpha.signin";
@@ -15,9 +16,15 @@ export const navigation = { assign: (url: string) => window.location.assign(url)
 
 let redirecting = false;
 let stalled = false;
+let noOrganization: ApiError | null = null;
 const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener));
 function setStalled(next: boolean) {
   stalled = next;
+  for (const listener of listeners) listener();
+}
+function setNoOrganization(next: ApiError | null) {
+  noOrganization = next;
   for (const listener of listeners) listener();
 }
 
@@ -47,16 +54,18 @@ export function retrySignIn() {
 }
 
 export function onApiError(error: unknown) {
-  if (error instanceof ApiError && error.status === 401) signInAgain();
+  if (!(error instanceof ApiError)) return;
+  if (error.status === 401) signInAgain();
+  if (error.code === "no-organization") setNoOrganization(error);
 }
 
-export const useSignInStalled = () =>
-  useSyncExternalStore(
-    (listener) => (listeners.add(listener), () => listeners.delete(listener)),
-    () => stalled,
-  );
+export const useSignInStalled = () => useSyncExternalStore(subscribe, () => stalled);
+
+/** The answer that said the person is in no organisation; it stays until the page loads again. */
+export const useNoOrganization = () => useSyncExternalStore(subscribe, () => noOrganization);
 
 export function resetForTests() {
   redirecting = false;
+  setNoOrganization(null);
   setStalled(false);
 }

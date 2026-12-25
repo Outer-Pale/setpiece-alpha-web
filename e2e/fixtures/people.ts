@@ -5,6 +5,10 @@ import { join } from "node:path";
 export const people = {
   alice: "test-dev",
   bob: "test-dev-2",
+  /** In no organisation. */
+  noOrganisation: "test-no-org",
+  /** In an organisation the platform doesn't list. */
+  unknownTenant: "test-unknown",
 } as const;
 
 export type Person = keyof typeof people;
