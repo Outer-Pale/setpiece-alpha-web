@@ -92,7 +92,10 @@ export function forwardRoutes(app: FastifyInstance, options: ForwardOptions): vo
         const path = target.pathname;
         const signal = AbortSignal.timeout(timeoutMs);
         const send = async (bearer: string) => {
-          const headers: Record<string, string> = { authorization: `Bearer ${bearer}`, "x-forwarded-for": request.ip };
+          const headers: Record<string, string> = { authorization: `Bearer ${bearer}` };
+          // Undefined once the browser has reset its connection, whatever Fastify's type says.
+          const address = request.ip as string | undefined;
+          if (address !== undefined) headers["x-forwarded-for"] = address;
           for (const name of REQUEST_HEADERS) {
             const value = request.headers[name];
             if (typeof value === "string") headers[name] = value;

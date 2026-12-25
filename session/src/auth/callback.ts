@@ -23,7 +23,7 @@ interface TokenResponse {
 }
 
 /** POSTs a form for the browser at `address` and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
-export function postForm(url: URL, form: URLSearchParams, address: string): Promise<{ status: number; body: unknown }> {
+export function postForm(url: URL, form: URLSearchParams, address: string | undefined): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
     const body = form.toString();
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -35,8 +35,9 @@ export function postForm(url: URL, form: URLSearchParams, address: string): Prom
           "content-type": "application/x-www-form-urlencoded",
           accept: "application/json",
           "content-length": Buffer.byteLength(body),
-          // Kong's speed limit counts this call against the browser's address, not the helper's.
-          "x-forwarded-for": address,
+          // Kong's speed limit counts this call against the browser's address, not the helper's. A connection already
+          // reset has no address, and its call still goes out.
+          ...(address === undefined ? {} : { "x-forwarded-for": address }),
         },
         timeout: TOKEN_TIMEOUT_MS,
       },
@@ -143,7 +144,7 @@ export function callbackRoute(
   const clientSecret = context.secret("keycloak_alpha_web_secret");
   const issuer = `${publicUrl}/realms/setpiece`;
 
-  async function exchange(code: string, signIn: PendingSignIn, address: string): Promise<{ tokens: TokenResponse; profile: Profile }> {
+  async function exchange(code: string, signIn: PendingSignIn, address: string | undefined): Promise<{ tokens: TokenResponse; profile: Profile }> {
     const form = new URLSearchParams({
       grant_type: "authorization_code",
       code,

@@ -16,13 +16,13 @@ export interface Tokens {
 export type TokenResult = string | "lapsed" | "unavailable";
 
 /** One refresh grant against the token endpoint, for the browser at `address`. "lapsed" only for invalid_grant; anything else is "unavailable". */
-export type RefreshGrant = (refreshToken: string, address: string) => Promise<Omit<Tokens, "expiresAt"> & { expiresIn: number } | "lapsed" | "unavailable">;
+export type RefreshGrant = (refreshToken: string, address: string | undefined) => Promise<Omit<Tokens, "expiresAt"> & { expiresIn: number } | "lapsed" | "unavailable">;
 
 /** A token is used only while more than this is left on it: above edge-auth's 5 s clock tolerance. */
 export const MARGIN_MS = 10_000;
 
 /** POSTs a form to Keycloak through Kong for the browser at `address` and parses the JSON answer; rejects when Keycloak can't be reached. */
-export type PostForm = (url: URL, form: URLSearchParams, address: string) => Promise<{ status: number; body: unknown }>;
+export type PostForm = (url: URL, form: URLSearchParams, address: string | undefined) => Promise<{ status: number; body: unknown }>;
 
 /**
  * Keycloak's refresh grant as a confidential client (R1.2), with the secret in the body as R1 ran it. Keycloak
@@ -75,12 +75,12 @@ export function tokenSource<T extends Tokens>(options: {
   refresh: RefreshGrant;
   logger: Pick<ChassisLogger, "info" | "warn">;
   clock?: () => number;
-}): (sessionId: string, address: string, opts?: { refused?: string }) => Promise<TokenResult> {
+}): (sessionId: string, address: string | undefined, opts?: { refused?: string }) => Promise<TokenResult> {
   const { sessions, refresh, logger } = options;
   const clock = options.clock ?? Date.now;
   const inFlight = new Map<string, Promise<TokenResult>>();
 
-  async function renew(id: string, data: T, address: string): Promise<TokenResult> {
+  async function renew(id: string, data: T, address: string | undefined): Promise<TokenResult> {
     const result = await refresh(data.refreshToken, address);
     if (result === "lapsed") {
       sessions.destroy(id);

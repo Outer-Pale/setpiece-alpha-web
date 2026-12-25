@@ -7,7 +7,7 @@ import { clearSessionCookie, readCookie, SESSION_COOKIE } from "./cookie.ts";
 import type { PostForm, Tokens } from "./refresh.ts";
 
 /** Ends the person's Keycloak session from the helper, for the browser at `address`. True when Keycloak's session is gone. */
-export type EndKeycloakSession = (refreshToken: string, address: string) => Promise<boolean>;
+export type EndKeycloakSession = (refreshToken: string, address: string | undefined) => Promise<boolean>;
 
 /**
  * R1.3's back-channel logout: the helper posts its client credentials and the session's refresh token to
@@ -48,7 +48,7 @@ export function signOut<T extends Tokens>(options: {
   sessions: SessionStore<T>;
   endKeycloakSession: EndKeycloakSession;
   logger: Pick<ChassisLogger, "info" | "warn">;
-}): (sessionId: string | undefined, address: string) => Promise<"signed-out" | "keycloak-failed"> {
+}): (sessionId: string | undefined, address: string | undefined) => Promise<"signed-out" | "keycloak-failed"> {
   const { sessions, endKeycloakSession, logger } = options;
   return async (id, address) => {
     const session = id === undefined ? undefined : sessions.get(id);

@@ -1,5 +1,6 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createChassisLogger, createLifecycle } from "@outer-pale/chassis-core";
@@ -116,6 +117,15 @@ test("a browser that leaves while its token is refreshed still has its address o
   browser.on("close", () => left());
   browser.end();
   await expect.poll(forwarded).toEqual([["token", "127.0.0.1"], ["examples", "127.0.0.1"]]);
+});
+
+test("a sign-out whose connection was reset still ends Keycloak's session, with no address named", async () => {
+  const { base, cookie } = await helper("");
+  const socket = connect(Number(new URL(base).port), "127.0.0.1", () => {
+    socket.write(`POST /auth/logout HTTP/1.1\r\nhost: x\r\norigin: ${ORIGIN}\r\nx-setpiece-csrf: 1\r\ncookie: ${cookie}\r\ncontent-length: 0\r\n\r\n`, () =>
+      socket.resetAndDestroy());
+  });
+  await expect.poll(forwarded).toEqual([["logout", undefined]]);
 });
 
 test("a trusted proxy that isn't an address or a range stops the process and names the setting", async () => {
