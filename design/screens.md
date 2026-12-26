@@ -34,7 +34,7 @@ Shows a welcome, a link to Examples, and what the alpha can and cannot do (it co
 
 ## Examples list
 
-Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show.
+Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show. Plan 2.12 adds a "Shared with me" filter (`design/share-by-name.md`).
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Shows, at `/examples/:id`, the example's name, version and the person's access, 
 
 ## Share
 
-A dialog on the detail page with a Person id field and a hint to copy the id from the colleague's Profile page. Share takes a raw person id; there is no lookup by name (`example.ts:154`, `:168`).
+A dialog on the detail page with a Person id field and a hint to copy the id from the colleague's Profile page. Share takes a raw person id; there is no lookup by name (`example.ts:154`, `:168`). Plan 2.11 replaces this dialog and Remove access with the one in `design/share-by-name.md`.
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|

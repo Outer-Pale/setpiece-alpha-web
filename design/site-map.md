@@ -62,5 +62,5 @@ From FE-40 and the spec's non-goals. No slot, route or placeholder is added for 
 - Notification bar (FE-40, FE-41): no push channel exists (front end requirements G8).
 - Revealable menu beyond the sidebar, and the file browser (FE-40).
 - Search, admin and organisation setup (FE-49 onwards).
-- A "Shared with you" view (R5 N3): later; the Owner or Viewer label per row covers A4.
+- A "Shared with you" view (R5 N3): not a page of its own. Plan 2.12 adds a "Shared with me" filter to the examples list (`design/share-by-name.md`); until then the Owner or Viewer label per row covers A4.
 - Operator views: they stay in Grafana.
