@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { emailedLink, mailboxUrl, newPerson } from "../fixtures/new-person.ts";
+import { expectAccessible, word } from "../fixtures/sign-in-words.ts";
 import { expect, test } from "../fixtures/test.ts";
 
 // People and access plan, 1.5: a new person's password is temporary, and a forgotten one is reset by email. Each
-// test makes its own person, because both change a password. Fields and forms are found by Keycloak's ids; its
-// words are the platform's theme's.
+// test makes its own person, because both change a password. Fields and forms are found by Keycloak's ids; the
+// words are design/sign-in-pages.md's, as in sign-in-pages.spec.ts.
 
 /** Submits Keycloak's form by its field, without the click Firefox can drop (see submitUsername, OP-462). */
 async function submit(page: Page, fields: Record<string, string>): Promise<void> {
@@ -20,12 +21,19 @@ async function expectSignedIn(page: Page): Promise<void> {
   await expect(page.getByTestId("person-name")).toHaveText("New Person");
 }
 
+async function expectNewPasswordPage(page: Page, message: string): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1, name: word("updatePasswordTitle") })).toBeVisible();
+  await expect(page.getByText(word(message))).toBeVisible();
+  await expectAccessible(page);
+}
+
 test("[1.5] a first sign-in with a temporary password makes the person choose their own", async ({ page }) => {
   const { username, temporaryPassword } = newPerson();
   const own = randomUUID();
   await page.goto("/examples");
   await submit(page, { username });
   await submit(page, { password: temporaryPassword });
+  await expectNewPasswordPage(page, "updatePasswordMessage");
   await submit(page, { "password-new": own, "password-confirm": own });
   await expectSignedIn(page);
 });
@@ -36,19 +44,25 @@ test("[1.5] a forgotten password is reset from the emailed link, and only the ne
   baseURL,
 }) => {
   test.skip(!mailboxUrl, "needs a mailbox (MAILBOX_URL, see e2e.yml)");
+  test.setTimeout(60_000); // the platform holds the answer for 4 s, and the email takes its own time
   const { username, email, temporaryPassword } = newPerson();
   const chosen = randomUUID();
   await page.goto("/examples");
   await submit(page, { username });
-  await page.getByRole("link", { name: /forgot/i }).click();
+  await page.getByRole("link", { name: word("doForgotPassword") }).click();
   await page.waitForURL(/\/reset-credentials/);
+  await expect(page.getByRole("heading", { level: 1, name: word("emailForgotTitle") })).toBeVisible();
+  await expect(page.getByText(word("emailInstruction"))).toBeVisible();
+  await expectAccessible(page);
   await submit(page, { username });
   // The platform answers after 4 s whoever was asked for (its .github/mail-probe checks that), with the first page again
   // and a message above the field.
   await expect(page.locator("#kc-form-login #username")).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(".kc-feedback-text")).toContainText(/email/i);
+  await expect(page.getByText(word("emailSentMessage"))).toBeVisible();
+  await expectAccessible(page);
 
   await page.goto(await emailedLink(email));
+  await expectNewPasswordPage(page, "resetPasswordMessage");
   await submit(page, { "password-new": chosen, "password-confirm": chosen });
   await expectSignedIn(page);
 
