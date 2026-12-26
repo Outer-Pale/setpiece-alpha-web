@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { canRetry, messageFor } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { conflictWords } from "@/messages/conflict-words";
 import { shareWords } from "@/messages/share-words";
 import { fill, words } from "@/messages/words";
@@ -50,6 +51,7 @@ function Failed({ error, text, retryLabel, onRetry }: { error: ApiError; text?: 
           <p>{message.body}</p>
         </>
       )}
+      <ContactLine message={message} />
       <p className="text-xs text-muted-foreground">
         <span>{fill(words["details.code"], { code: error.code })}</span>
         {instance && <span> · {fill(words["details.instance"], { instance })}</span>}

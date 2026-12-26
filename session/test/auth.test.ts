@@ -89,7 +89,7 @@ const lines: string[] = [];
 let app: FastifyInstance;
 let sessions: ReturnType<typeof memorySessionStore<SessionData>>;
 
-async function helper(): Promise<FastifyInstance> {
+async function helper(supportContact = ""): Promise<FastifyInstance> {
   const dir = mkdtempSync(join(tmpdir(), "auth-test-"));
   const tenantsFile = join(dir, "tenants.yaml");
   writeFileSync(tenantsFile, "tenants:\n  - alias: dev\n    id: 6f0f3c52-5c1e-4b7a-9d3e-2a8b1c4d7e90\n    name: Development\n");
@@ -107,7 +107,7 @@ async function helper(): Promise<FastifyInstance> {
     clientId: CLIENT_ID,
     tenantsFile,
     sessionIdleSeconds: 1800,
-    trustedProxies: "", sessionMaxSeconds: 36000,
+    trustedProxies: "", supportContact, sessionMaxSeconds: 36000,
   };
   registerRoutes(a, {
     logger,
@@ -394,6 +394,14 @@ test("Keycloak's error answer (the person cancelled) answers 400", async () => {
     headers: { cookie: `${SIGN_IN_COOKIE}=${l.signIn}` },
   });
   expectFailed(res);
+});
+
+test("the sign-in failure page shows the operator's contact as text (plan 1.10)", async () => {
+  const a = await helper("Sam <Lee>");
+  const res = await a.inject("/auth/callback?state=nope&code=x");
+  await a.close();
+  expect(res.statusCode).toBe(400);
+  expect(res.body).toContain("<p>Need help? Contact Sam &lt;Lee&gt;.</p>");
 });
 
 test("a token endpoint that fails or can't be reached answers the 503 unavailable page", async () => {

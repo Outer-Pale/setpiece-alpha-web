@@ -3,6 +3,7 @@ import { useAccountCheck, useMe } from "@/api";
 import { Button } from "@/components/ui/button";
 import { ProblemState } from "@/examples/problem-state";
 import { catalogue } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { words } from "@/messages/words";
 import { retrySignIn, useSignInStalled } from "./sign-in";
 
@@ -23,6 +24,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       <div role="alert" className="flex flex-col gap-2">
         <h2 className="font-medium">{message.title}</h2>
         <p>{message.body}</p>
+        <ContactLine message={message} />
         <Button className="self-start" variant="outline" onClick={retrySignIn}>
           {words["action.sign-in-again"]}
         </Button>

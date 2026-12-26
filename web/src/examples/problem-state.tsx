@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
 import { canRetry, messageFor } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { fill, words } from "@/messages/words";
 
 // A failed read in place of the page's content: the catalogue row, the details
@@ -17,6 +18,7 @@ export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () 
     <div role="alert" className="flex flex-col gap-2">
       <h2 className="font-medium">{message.title}</h2>
       <p>{message.body}</p>
+      <ContactLine message={message} />
       <DetailsLine error={error} />
       {canRetry(error) && (
         <Button className="self-start" variant="outline" disabled={waiting} onClick={onRetry}>

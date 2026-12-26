@@ -1,6 +1,7 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { contactLine } from "../contact.ts";
 import type { RouteContext } from "../routes.ts";
 import type { Profile } from "../sessions.ts";
 import { idHash } from "../sessions.ts";
@@ -116,7 +117,7 @@ const PAGES = {
   },
 } as const;
 
-function page(reply: FastifyReply, key: keyof typeof PAGES): FastifyReply {
+function page(reply: FastifyReply, key: keyof typeof PAGES, contact: string): FastifyReply {
   const { status, title, body } = PAGES[key];
   return reply
     .code(status)
@@ -124,7 +125,7 @@ function page(reply: FastifyReply, key: keyof typeof PAGES): FastifyReply {
     .type("text/html; charset=utf-8")
     .send(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head>` +
-        `<body><h1>${title}</h1><p>${body}</p><p><a href="/auth/login">Sign in again</a></p></body></html>`,
+        `<body><h1>${title}</h1><p>${body}</p>${contactLine(contact)}<p><a href="/auth/login">Sign in again</a></p></body></html>`,
     );
 }
 
@@ -139,7 +140,7 @@ export function callbackRoute(
   pending: PendingSignIns,
   organisationNames: ReadonlyMap<string, string>,
 ): void {
-  const { publicUrl, kongUrl, origin, clientId } = context.settings;
+  const { publicUrl, kongUrl, origin, clientId, supportContact } = context.settings;
   const tokenUrl = new URL(`${kongUrl}/realms/setpiece/protocol/openid-connect/token`);
   const clientSecret = context.secret("keycloak_alpha_web_secret");
   const issuer = `${publicUrl}/realms/setpiece`;
@@ -199,7 +200,7 @@ export function callbackRoute(
     } catch (error) {
       if (!(error instanceof Refused || error instanceof Unavailable)) throw error;
       request.log.warn({ event: "signin.failed", reason: error.message }, "sign-in failed");
-      return page(reply, error instanceof Unavailable ? "unavailable" : "sign-in-failed");
+      return page(reply, error instanceof Unavailable ? "unavailable" : "sign-in-failed", supportContact);
     }
   });
 }

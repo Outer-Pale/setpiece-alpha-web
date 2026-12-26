@@ -22,6 +22,8 @@ services:
       NODE_EXTRA_CA_CERTS: /run/secrets/chassis/kong_tls.crt
       # The browser's Keycloak origin, as scripts/alpha-up sets it for the platform (the issuer's origin).
       PUBLIC_URL: ${PUBLIC_URL:-https://localhost:8443}
+      # Who to ask for help, in error messages; the platform's Keycloak pages take the same variable. Empty: no line.
+      SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
     volumes:
       # Organisation alias to name for /auth/me (OP-415, OP-430).
       - ${SETPIECE_DIR:?run scripts/alpha-up}/deploy/tenants.yaml:/config/tenants.yaml:ro
