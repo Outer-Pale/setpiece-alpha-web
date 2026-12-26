@@ -2,6 +2,7 @@ import type { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
 import { DetailsLine } from "@/examples/problem-state";
 import { catalogue } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { words } from "@/messages/words";
 import { PageHeading } from "@/shell/page-heading";
 import { SignOutError, useSignOutAndLeave } from "./sign-out";
@@ -17,6 +18,7 @@ export function AccountNotSetUp({ error }: { error: ApiError }) {
       <div role="alert" className="flex flex-col gap-2">
         <PageHeading>{message.title}</PageHeading>
         <p>{message.body}</p>
+        <ContactLine message={message} />
       </div>
       <DetailsLine error={error} />
       <Button className="self-start" variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
