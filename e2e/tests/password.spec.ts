@@ -28,11 +28,11 @@ async function expectNewPasswordPage(page: Page, message: string): Promise<void>
 }
 
 test("[1.5] a first sign-in with a temporary password makes the person choose their own", async ({ page }) => {
-  const { username, temporaryPassword } = newPerson();
+  const { username, password } = newPerson();
   const own = randomUUID();
   await page.goto("/examples");
   await submit(page, { username });
-  await submit(page, { password: temporaryPassword });
+  await submit(page, { password });
   await expectNewPasswordPage(page, "updatePasswordMessage");
   await submit(page, { "password-new": own, "password-confirm": own });
   await expectSignedIn(page);
@@ -45,7 +45,7 @@ test("[1.5] a forgotten password is reset from the emailed link, and only the ne
 }) => {
   test.skip(!mailboxUrl, "needs a mailbox (MAILBOX_URL, see e2e.yml)");
   test.setTimeout(60_000); // the platform holds the answer for 4 s, and the email takes its own time
-  const { username, email, temporaryPassword } = newPerson();
+  const { username, email, password } = newPerson({ temporary: false });
   const chosen = randomUUID();
   await page.goto("/examples");
   await submit(page, { username });
@@ -71,7 +71,7 @@ test("[1.5] a forgotten password is reset from the emailed link, and only the ne
   const other = await context.newPage();
   await other.goto("/examples");
   await submit(other, { username });
-  await submit(other, { password: temporaryPassword });
+  await submit(other, { password });
   await expect(other.locator("#input-error, #input-error-password").first()).toBeVisible();
   await submit(other, { password: chosen });
   await expectSignedIn(other);
