@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useExample } from "../src/api";
 import { createQueryClient } from "../src/api/retry";
 import { CreateDialog } from "../src/examples/create-dialog";
+import { ExamplePage } from "../src/examples/example-page";
+import { ExamplesPage } from "../src/examples/examples-page";
 import { RenameDialog } from "../src/examples/rename";
 import type { Etag } from "../src/api";
 import { catalogue } from "../src/messages/catalogue";
@@ -113,6 +115,7 @@ test("OP-458 the skip link comes first and moves focus to main; the sidebar is a
 
 test("U10 null organisation and name: no organisation shown, the person menu is labelled with the email", async () => {
   routes["GET /auth/me"] = () => json(200, { ...ALICE, name: null, organisation: null });
+  routes["GET /api/v1/examples"] = () => json(200, []);
   shell();
   await screen.findByText("the page");
   expect(screen.queryByTestId("org-name")).toBeNull();
@@ -266,6 +269,100 @@ test("create draft: the dialog opens again with the typed name after a round tri
   first.unmount();
   wrap(<CreateDialog />);
   expect(((await screen.findByLabelText(words["field.name"])) as HTMLInputElement).value).toBe("Half typed");
+});
+
+const NO_ORG = { ...ALICE, organisation: null };
+
+test("1.8 no organisation, on a page that makes no call: one list read, then the page in place of the shell", async () => {
+  routes["GET /auth/me"] = () => json(200, NO_ORG);
+  routes["GET /api/v1/examples"] = () => problem(403, "no-organization");
+  const page = vi.fn(() => <p>the page</p>);
+  const Page = page;
+  shell(<Page />);
+  const row = catalogue["no-organization"]!;
+  expect(await screen.findByRole("heading", { level: 1, name: row.title })).toBeTruthy();
+  expect(screen.getByText(row.body)).toBeTruthy();
+  expect(screen.getByText("Code: no-organization", { exact: false })).toBeTruthy();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(page).not.toHaveBeenCalled();
+  expect(requests.filter((r) => r.url.endsWith("/api/v1/examples"))).toHaveLength(1);
+  expect(assign).not.toHaveBeenCalled();
+});
+
+test("1.8 no-organization on a read of one example, with an organisation in /auth/me: the page, not Example not available", async () => {
+  routes[`GET /api/v1/examples/${ID}`] = () => problem(403, "no-organization");
+  shell(<ExamplePage id={ID} />);
+  expect(await screen.findByRole("heading", { level: 1, name: catalogue["no-organization"]!.title })).toBeTruthy();
+  expect(screen.queryByText(catalogue["not-found-or-no-access"]!.title)).toBeNull();
+});
+
+test("1.8 no-organization on a change: the page", async () => {
+  routes["POST /api/v1/examples"] = () => problem(403, "no-organization");
+  shell(<CreateDialog />);
+  fireEvent.click(await screen.findByRole("button", { name: words["action.create"] }));
+  const field = screen.getByLabelText(words["field.name"]);
+  fireEvent.change(field, { target: { value: "x" } });
+  fireEvent.submit(field.closest("form")!);
+  expect(await screen.findByRole("heading", { level: 1, name: catalogue["no-organization"]!.title })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("1.8 no organisation in /auth/me but the list answers something else: the shell as usual", async () => {
+  routes["GET /auth/me"] = () => json(200, NO_ORG);
+  routes["GET /api/v1/examples"] = () => problem(403, "forbidden");
+  shell();
+  expect(await screen.findByText("the page")).toBeTruthy();
+  expect(screen.queryByText(catalogue["no-organization"]!.title)).toBeNull();
+});
+
+const listReads = () => requests.filter((r) => r.url.endsWith("/api/v1/examples")).length;
+const later = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+test.each([
+  ["an organisation", ALICE, 1],
+  ["no organisation", NO_ORG, 2],
+])("1.8 the Examples page in the shell, %s: a refused list settles on You can't do this", async (_, me, reads) => {
+  routes["GET /auth/me"] = () => json(200, me);
+  routes["GET /api/v1/examples"] = async () => (await new Promise((resolve) => setTimeout(resolve, 10)), problem(403, "forbidden"));
+  shell(<ExamplesPage />);
+  await screen.findByText(catalogue["forbidden"]!.title);
+  await later();
+  expect(screen.getByText(catalogue["forbidden"]!.title)).toBeTruthy();
+  expect(listReads()).toBe(reads);
+});
+
+test("1.8 the Examples page in the shell, an organisation: one read, the loading state shows, the heading stays mounted", async () => {
+  let answer!: (r: Response) => void;
+  routes["GET /api/v1/examples"] = () => new Promise((resolve) => (answer = resolve));
+  shell(<ExamplesPage />);
+  const heading = await screen.findByRole("heading", { level: 1, name: words["examples.heading"] });
+  await waitFor(() => expect(answer).toBeTypeOf("function"));
+  expect(screen.getByRole("status", { name: words["examples.loading"] })).toBeTruthy();
+  answer(json(200, []));
+  await screen.findByText(words["examples.empty.title"]);
+  await later();
+  expect(screen.getByRole("heading", { level: 1 })).toBe(heading);
+  expect(listReads()).toBe(1);
+});
+
+test("1.8 with an organisation, no extra call is made", async () => {
+  shell();
+  await screen.findByText("the page");
+  expect(requests.filter((r) => r.url.includes("/api/"))).toHaveLength(0);
+});
+
+test("1.8 Sign out from the page: a refused one shows its row, the next lands on /signed-out", async () => {
+  routes["GET /auth/me"] = () => json(200, NO_ORG);
+  routes["GET /api/v1/examples"] = () => problem(403, "no-organization");
+  routes["POST /auth/logout"] = () => problem(502, "logout-failed");
+  shell();
+  const signOut = await screen.findByRole("button", { name: words["action.sign-out"] });
+  fireEvent.click(signOut);
+  expect(await screen.findByText(catalogue["logout-failed"]!.title)).toBeTruthy();
+  expect(assign).not.toHaveBeenCalled();
+  routes["POST /auth/logout"] = () => new Response(null, { status: 204 });
+  fireEvent.click(signOut);
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("/signed-out"));
 });
 
 async function openPersonMenu() {

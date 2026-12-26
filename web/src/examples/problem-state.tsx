@@ -12,16 +12,12 @@ import { fill, words } from "@/messages/words";
 // waits out a Retry-After (Kong's 429; OP-435).
 export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
   const message = messageFor(error);
-  const instance = error.problem?.instance;
   const waiting = useWaiting(error);
   return (
     <div role="alert" className="flex flex-col gap-2">
       <h2 className="font-medium">{message.title}</h2>
       <p>{message.body}</p>
-      <p className="text-xs text-muted-foreground">
-        <span>{fill(words["details.code"], { code: error.code })}</span>
-        {instance && <span> · {fill(words["details.instance"], { instance })}</span>}
-      </p>
+      <DetailsLine error={error} />
       {canRetry(error) && (
         <Button className="self-start" variant="outline" disabled={waiting} onClick={onRetry}>
           {words["action.retry"]}
@@ -29,6 +25,17 @@ export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () 
       )}
       {message.action === "go-back" && <Link to="/examples">{words["action.to-list"]}</Link>}
     </div>
+  );
+}
+
+/** The code and `instance`, for bug reports. */
+export function DetailsLine({ error }: { error: ApiError }) {
+  const instance = error.problem?.instance;
+  return (
+    <p className="text-xs text-muted-foreground">
+      <span>{fill(words["details.code"], { code: error.code })}</span>
+      {instance && <span> · {fill(words["details.instance"], { instance })}</span>}
+    </p>
   );
 }
 

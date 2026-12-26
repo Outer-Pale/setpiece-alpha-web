@@ -190,6 +190,14 @@ function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSucce
 }
 
 export const useExamples = () => useQuery(examplesQuery());
+/**
+ * With `enabled`, reads the list once to learn whether the API lets the person in at all. True until the first
+ * attempt has an answer, and never again: the Examples page reads the same query, so its reads must not count.
+ */
+export function useAccountCheck(enabled: boolean): boolean {
+  const check = useQuery({ ...examplesQuery(), enabled, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  return enabled && check.isLoading && !check.isFetched && check.failureCount === 0;
+}
 export const useExample = (id: string) => useQuery(exampleQuery(id));
 export const useCreateExample = (onSuccess?: (result: WithEtag<ChangedExample>) => void) =>
   useAction(createExampleMutation(useQueryClient()), onSuccess);

@@ -4,6 +4,7 @@ export type { Etag, WithEtag } from "./etag";
 export { createQueryClient } from "./retry";
 export { signOutKey, useMe, useSignOut, type Me } from "./session";
 export {
+  useAccountCheck,
   useCreateExample,
   useDeleteExample,
   useExample,
