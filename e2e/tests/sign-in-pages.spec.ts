@@ -25,9 +25,9 @@ async function expectAccessible(page: Page): Promise<void> {
 test("[1.10] the username and password pages have Setpiece's words and pass axe", async ({ page }) => {
   await page.goto("/auth/login");
   await expect(page).toHaveTitle(word("loginTitle"));
-  await expect(page.getByRole("heading", { level: 1, name: word("loginAccountTitle") })).toBeVisible();
-  await expect(page.getByLabel(word("usernameOrEmail"))).toBeVisible();
-  await expect(page.getByRole("button", { name: word("doLogIn") })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: word("loginAccountTitle"), exact: true })).toBeVisible();
+  await expect(page.getByLabel(word("usernameOrEmail"), { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: word("doLogIn"), exact: true })).toBeVisible();
   await expectAccessible(page);
 
   await submitUsername(page, "alice");
