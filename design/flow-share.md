@@ -2,6 +2,8 @@
 
 How an owner shares an example with a colleague by person id, takes that access away, and what the colleague sees before and after (OP-424, design plan step 2, AF-15, A4, A5, journey 3). Behaviour and words only, no looks. Screen states are in `design/screens.md` (Example detail, Share, Remove access dialog, Profile). T3-08 (OP-441) builds it.
 
+This is the dialog in the app today. `design/share-by-name.md` has the words and states of the one that replaces it (People and access plan, 2.11).
+
 How to read it: as in `design/flow-conflict.md`. Status and Code are what the server answers to trigger a branch; Source is pinned to `set-piece-project@cefd8de` (`contracts/SOURCE`) and to the `chassis-*@0.12.1` packages that commit uses. A branch with its own Words keys uses them; a branch that names only a Problem code uses that code's row in `design/message-catalogue.md` (T4-03). Flow words win inside this flow's dialogs (T4 review, decision 3).
 
 ## What the server does
