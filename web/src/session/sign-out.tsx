@@ -1,6 +1,7 @@
 import { useMutationState } from "@tanstack/react-query";
 import { signOutKey, useSignOut, type ApiError } from "@/api";
 import { messageFor } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { clearAllDrafts } from "./drafts";
 import { navigation } from "./sign-in";
 
@@ -24,6 +25,7 @@ export function SignOutError() {
     <div role="alert" className="mb-4 flex flex-col gap-1">
       <h2 className="font-medium">{message.title}</h2>
       <p>{message.body}</p>
+      <ContactLine message={message} />
     </div>
   );
 }

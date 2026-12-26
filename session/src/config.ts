@@ -17,6 +17,11 @@ export const Config = Type.Object({
    * connection from one of them can name the browser's address in X-Forwarded-For. Empty: the browser connects itself.
    */
   trustedProxies: Type.String({ pattern: "^([0-9a-fA-F.:]+(/[0-9]+)?(,[0-9a-fA-F.:]+(/[0-9]+)?)*)?$", default: "" }),
+  /**
+   * Who people should ask for help (SUPPORT_CONTACT), shown as typed in error messages. It is in the app's page, which
+   * anyone can open without signing in. Empty: no contact shows.
+   */
+  supportContact: Type.String({ default: "" }),
   logLevel: Type.Union(
     ["fatal", "error", "warn", "info", "debug", "trace"].map((l) => Type.Literal(l)),
     { default: "info" },

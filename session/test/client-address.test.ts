@@ -39,7 +39,7 @@ async function helper(trustedProxies: string, expiresInMs = 300_000) {
   const settings: RouteContext["settings"] = {
     port: 0, host: "127.0.0.1", origin: ORIGIN, kongUrl: kong.url, trustedProxies,
     logLevel: "info" as RouteContext["settings"]["logLevel"], publicUrl: "https://keycloak.example",
-    clientId: "setpiece-alpha-web", tenantsFile, sessionIdleSeconds: 1800, sessionMaxSeconds: 36000,
+    clientId: "setpiece-alpha-web", tenantsFile, sessionIdleSeconds: 1800, supportContact: "", sessionMaxSeconds: 36000,
   };
   const shared = { logger, settings, sessions, secret: () => "s3cret" };
   registerRoutes(app, { ...shared, tokenFor: tokenForRequest(shared) });

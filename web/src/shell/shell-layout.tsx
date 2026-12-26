@@ -33,7 +33,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
       </a>
       <AppSidebar />
       <SidebarInset>
-        <header className='flex h-12 items-center gap-4 px-4'>
+        <header className='flex min-h-12 items-center gap-4 px-4 py-2'>
           <SidebarTrigger />
           <OfflineIndicator />
         </header>

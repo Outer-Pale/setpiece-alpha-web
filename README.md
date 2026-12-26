@@ -30,7 +30,7 @@ scripts/alpha-up ../set-piece-project     # prints http://localhost:4000/ once t
 scripts/alpha-down ../set-piece-project   # stops the helper, then the stack
 ```
 
-The first run builds every image and took 6 minutes in a fresh cloud session (4 CPUs); later runs reuse them. Running `scripts/alpha-up` again changes nothing. It runs the platform's `scripts/up --dev` with Kong on 8443 (`KONG_PUBLISH_PORT` and `PUBLIC_URL` override it), then builds the helper's image with the web app inside and starts it from `compose.alpha.yaml` on `127.0.0.1:4000`. The helper serves the app under a strict content policy: scripts from its own origin only (`session/src/headers.ts`, which must equal `web/csp.ts`).
+The first run builds every image and took 6 minutes in a fresh cloud session (4 CPUs); later runs reuse them. Running `scripts/alpha-up` again changes nothing. To show who to ask for help on the sign-in pages and in error messages, run it with `SUPPORT_CONTACT` set, such as `SUPPORT_CONTACT='Sam Lee (sam@example.com)'`. It runs the platform's `scripts/up --dev` with Kong on 8443 (`KONG_PUBLISH_PORT` and `PUBLIC_URL` override it), then builds the helper's image with the web app inside and starts it from `compose.alpha.yaml` on `127.0.0.1:4000`. The helper serves the app under a strict content policy: scripts from its own origin only (`session/src/headers.ts`, which must equal `web/csp.ts`).
 
 ### Sign in
 
@@ -132,6 +132,7 @@ The package is private unless you make it public in the organisation's package s
    | `ORIGIN` | `https://<the alpha's domain>`, the same as the platform's `ALPHA_WEB_ORIGIN` |
    | `PUBLIC_URL` | the platform's `PUBLIC_URL` |
    | `SETPIECE_DIR` | the platform checkout, such as `/opt/stacks/set-piece-project` |
+   | `SUPPORT_CONTACT` | optional: who people should ask for help, such as `Sam Lee (sam@example.com)`, shown as typed in error messages. Anyone who can open the app's page can read it. Set the same value in the platform's `.env` for the sign-in pages |
    | `ALPHA_IMAGE_TAG` | optional: `main` by default, or `sha-<commit>` or a `v*` tag to pin one build |
 
 4. Deploy. Coolify waits for the image's health check; then open the domain and sign in.

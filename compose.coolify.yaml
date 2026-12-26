@@ -18,6 +18,8 @@ services:
       ORIGIN: ${ORIGIN:?}
       # The browser's Keycloak origin: the platform's PUBLIC_URL, which is also every token's issuer origin.
       PUBLIC_URL: ${PUBLIC_URL:?}
+      # Who to ask for help, in error messages. Public: it is in the page before anyone signs in. Empty: no line.
+      SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
       # Node trusts Kong's certificate, which names kong, for the /api forward and the token calls.
       NODE_EXTRA_CA_CERTS: /run/secrets/chassis/kong_tls.crt
     volumes:

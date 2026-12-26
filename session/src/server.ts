@@ -116,7 +116,7 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   const context: RouteContext = { ...shared, tokenFor: tokenForRequest(shared) };
   registerRoutes(app, context);
   options.routes?.(app, context);
-  await serveWeb(app, WEB_ROOT);
+  await serveWeb(app, WEB_ROOT, settings.supportContact);
   sharedLifecycle.registerDrainer(async () => {
     await drain(app);
     sessions.close();

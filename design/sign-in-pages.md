@@ -12,7 +12,7 @@ The pages and states below were read off Keycloak 26.8.2, the platform's version
 
 ## Contact
 
-One setting, plan 1.10's to add: a line of plain text the operator types, such as `Sam Lee (sam@example.com)`. It is shown as typed, never as HTML.
+One setting, `SUPPORT_CONTACT`: a line of plain text the operator types, such as `Sam Lee (sam@example.com)`. It is shown as typed, never as HTML.
 
 - **Set:** the line `contact.help` ("Need help? Contact {contact}.", `design/screens.md`) shows at the foot of every page below, and in the app where `design/message-catalogue.md` says.
 - **Not set:** the line is left out. No other words depend on it.
@@ -37,11 +37,11 @@ One setting, plan 1.10's to add: a line of plain text the operator types, such a
 | New password | First sign-in | Signed in with a temporary password | As above, with `updatePasswordMessage` |
 | New password | Refused | Empty, too short, the same as the username, or the two don't match | `missingPasswordMessage`, `invalidPasswordMinLengthMessage`, `invalidPasswordNotUsernameMessage` or `notMatchPasswordMessage` |
 | Password changed | Same browser | The link was opened in the browser that asked for it | No page: the person is signed in and lands in the app |
-| Password changed | Another browser | The link was opened somewhere else | `accountUpdatedTitle`, `accountUpdatedMessage`, and `backToApplication` when the realm knows the app's address |
+| Password changed | Another browser | The link was opened somewhere else | `accountUpdatedTitle`, `accountUpdatedMessage`, and `backToApplication` |
 | Page expired | Default | A sign-in page that is no longer current, usually after Back | `pageExpiredTitle`, then two lines, each ending in the link `doClickHere` |
-| Can't continue | Link expired or used | A reset link already used, or too old and opened in another browser | `errorTitle`, then `expiredActionMessage` or `expiredActionTokenNoSessionMessage` |
-| Can't continue | Account turned off | The operator disabled the account | `errorTitle`, `accountDisabledMessage` |
-| Can't continue | Cookies missing | The sign-in cookie expired or is blocked | `errorTitle`, `cookieNotFoundMessage` |
+| Can't continue | Link expired or used | A reset link already used, or too old and opened in another browser | `errorTitle`, then `expiredActionMessage` or `expiredActionTokenNoSessionMessage`, and `backToApplication` |
+| Can't continue | Account turned off | The operator disabled the account | `errorTitle`, `accountDisabledMessage`, and `backToApplication` |
+| Can't continue | Cookies missing | The sign-in cookie expired or is blocked | `errorTitle`, `cookieNotFoundMessage`, and `backToApplication` |
 | Can't continue | Broken link | The link was cut short or is not Keycloak's | `errorTitle`, `invalidCodeMessage` |
 
 Faults in the platform's own set-up, such as a wrong return address (`invalidParameterMessage`), keep Keycloak's words under `errorTitle`: only the operator can act on them.
@@ -53,7 +53,6 @@ Found while checking the pages, for the plans that build them:
 - **A turned-off account shows at sign-in.** Its username alone, before any password, goes to the "Can't continue" page, while an unknown username does not. Left as it is for now (plan 1.5, 26 Dec 2026, the project coordinator's call; Harry can change it): it shows only accounts that are turned off, and the words tell a real person what to do. Closing it means asking for the username and password on one page.
 - **A reset doesn't show whether an account exists** (plan 1.5). A real, unknown or turned-off account, and one with no email address, all get `emailSentMessage`. The error page this list once gave for an account with no email address did not come back when plan 1.5 tried it. Keycloak sends the email before it answers, which took up to 10 seconds against 0.02 for an unknown name, so the platform now holds every answer until 4 seconds after the form was sent. A mail server slower than that still makes the answer late.
 - **Too many resets get a bare error, not a page** (plan 1.5). After 10 in a minute or 30 in an hour from one address, which one office may share, Kong answers 429; with too many in progress at once it answers 503. Keycloak isn't asked, so no words here can show.
-- **"Password changed" and "Can't continue" have no link back to the app** until the realm gives the app's client a base URL. Then Keycloak adds `backToApplication` to both.
 - **The reset link lasts 30 minutes** (plan 1.5; Keycloak's default is 5). The words follow by themselves.
 - **With no email set up, the sign-in page has no forgotten-password link** (plan 1.5), because no email could arrive.
 - **A mail server that is down looks like success** to the person, so only an alert can show it.

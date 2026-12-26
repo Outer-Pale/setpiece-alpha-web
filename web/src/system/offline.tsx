@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
 import { catalogue } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { words } from "@/messages/words";
 
 type Outcome = { type: string; error?: unknown };
@@ -44,8 +45,11 @@ export function OfflineIndicator() {
   const message = catalogue["no-connection"]!;
   return (
     <div role="status" aria-label={message.title} className="flex items-center gap-2 text-sm">
-      <span className="font-medium">{message.title}</span>
-      <span>{message.body}</span>
+      <div className="flex min-w-0 flex-col">
+        <span className="font-medium">{message.title}</span>
+        <span>{message.body}</span>
+        <ContactLine message={message} />
+      </div>
       <Button
         size="sm"
         variant="outline"

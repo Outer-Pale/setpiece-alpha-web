@@ -1,5 +1,6 @@
 import { ApiError } from "@/api";
 import { catalogue, messageFor } from "@/messages/catalogue";
+import { ContactLine } from "@/messages/contact";
 import { fill, words } from "@/messages/words";
 import { PageHeading } from "@/shell/page-heading";
 
@@ -20,6 +21,7 @@ export function AppError({ error }: { error: unknown }) {
       <div role="alert" className="flex flex-col gap-2">
         <PageHeading>{message.title}</PageHeading>
         <p>{message.body}</p>
+        <ContactLine message={message} />
       </div>
       <pre data-testid="bug-report" className="text-xs whitespace-pre-wrap text-muted-foreground">
         {[
