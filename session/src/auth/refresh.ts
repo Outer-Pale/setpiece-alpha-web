@@ -15,14 +15,14 @@ export interface Tokens {
 /** What the forward gets: a token to send, "lapsed" (the session is gone) or "unavailable" (try again later). */
 export type TokenResult = string | "lapsed" | "unavailable";
 
-/** One refresh grant against the token endpoint. "lapsed" only for invalid_grant; anything else is "unavailable". */
-export type RefreshGrant = (refreshToken: string) => Promise<Omit<Tokens, "expiresAt"> & { expiresIn: number } | "lapsed" | "unavailable">;
+/** One refresh grant against the token endpoint, for the browser at `address`. "lapsed" only for invalid_grant; anything else is "unavailable". */
+export type RefreshGrant = (refreshToken: string, address: string | undefined) => Promise<Omit<Tokens, "expiresAt"> & { expiresIn: number } | "lapsed" | "unavailable">;
 
 /** A token is used only while more than this is left on it: above edge-auth's 5 s clock tolerance. */
 export const MARGIN_MS = 10_000;
 
-/** POSTs a form to Keycloak through Kong and parses the JSON answer; rejects when Keycloak can't be reached. */
-export type PostForm = (url: URL, form: URLSearchParams) => Promise<{ status: number; body: unknown }>;
+/** POSTs a form to Keycloak through Kong for the browser at `address` and parses the JSON answer; rejects when Keycloak can't be reached. */
+export type PostForm = (url: URL, form: URLSearchParams, address: string | undefined) => Promise<{ status: number; body: unknown }>;
 
 /**
  * Keycloak's refresh grant as a confidential client (R1.2), with the secret in the body as R1 ran it. Keycloak
@@ -35,7 +35,7 @@ export function keycloakRefreshGrant(options: {
   clientSecret: string;
   post: PostForm;
 }): RefreshGrant {
-  return async (refreshToken) => {
+  return async (refreshToken, address) => {
     let answer: { status: number; body: unknown };
     try {
       answer = await options.post(
@@ -46,6 +46,7 @@ export function keycloakRefreshGrant(options: {
           client_id: options.clientId,
           client_secret: options.clientSecret,
         }),
+        address,
       );
     } catch {
       return "unavailable";
@@ -74,13 +75,13 @@ export function tokenSource<T extends Tokens>(options: {
   refresh: RefreshGrant;
   logger: Pick<ChassisLogger, "info" | "warn">;
   clock?: () => number;
-}): (sessionId: string, opts?: { refused?: string }) => Promise<TokenResult> {
+}): (sessionId: string, address: string | undefined, opts?: { refused?: string }) => Promise<TokenResult> {
   const { sessions, refresh, logger } = options;
   const clock = options.clock ?? Date.now;
   const inFlight = new Map<string, Promise<TokenResult>>();
 
-  async function renew(id: string, data: T): Promise<TokenResult> {
-    const result = await refresh(data.refreshToken);
+  async function renew(id: string, data: T, address: string | undefined): Promise<TokenResult> {
+    const result = await refresh(data.refreshToken, address);
     if (result === "lapsed") {
       sessions.destroy(id);
       logger.info({ event: "session.refresh.lapsed", session: idHash(id) }, "refresh refused; session ended");
@@ -99,14 +100,14 @@ export function tokenSource<T extends Tokens>(options: {
     return result.accessToken;
   }
 
-  return async (id, opts) => {
+  return async (id, address, opts) => {
     const pending = inFlight.get(id);
     if (pending !== undefined) return pending;
     const session = sessions.get(id);
     if (session === undefined) return "lapsed";
     const refused = opts?.refused !== undefined && opts.refused === session.data.accessToken;
     if (!refused && session.data.expiresAt - clock() > MARGIN_MS) return session.data.accessToken;
-    const promise = renew(id, session.data).finally(() => inFlight.delete(id));
+    const promise = renew(id, session.data, address).finally(() => inFlight.delete(id));
     inFlight.set(id, promise);
     return promise;
   };
@@ -129,7 +130,7 @@ export function tokenForRequest(context: Omit<RouteContext, "tokenFor">): TokenF
   });
   return async (request, reply, opts) => {
     const id = readCookie(request, SESSION_COOKIE);
-    const result = id === undefined || id === "" ? "lapsed" : await source(id, opts);
+    const result = id === undefined || id === "" ? "lapsed" : await source(id, request.ip, opts);
     if (result === "lapsed") clearSessionCookie(reply);
     else if (id !== undefined) context.sessions.touch(id);
     return result;

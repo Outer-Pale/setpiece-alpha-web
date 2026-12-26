@@ -45,7 +45,8 @@ async function setup(answer: Parameters<typeof fakeLogoutEndpoint>[0]) {
   const sessions = memorySessionStore<Tokens>({ logger, idleMs: 1_800_000, absoluteMs: 36_000_000 });
   const session = sessions.create({ accessToken: "access-0", refreshToken: "refresh-0", expiresAt: Date.now() + 60_000 });
   const endKeycloakSession = keycloakEndSession({ post, logoutUrl: new URL(endpoint.url), clientId: "setpiece-alpha-web", clientSecret: "s3cret" });
-  return { ...endpoint, sessions, session, lines, signOut: signOut({ sessions, endKeycloakSession, logger }) };
+  const end = signOut({ sessions, endKeycloakSession, logger });
+  return { ...endpoint, sessions, session, lines, signOut: (id: string | undefined) => end(id, "127.0.0.1") };
 }
 
 test("logout clears the store and ends Keycloak's session on the back channel with the refresh token", async () => {
