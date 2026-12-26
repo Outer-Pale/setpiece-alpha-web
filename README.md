@@ -62,7 +62,7 @@ pnpm --filter e2e exec playwright install --with-deps chromium firefox   # --wit
 pnpm --filter e2e test   # needs ../set-piece-project beside this checkout; one worker: Kong rate-limits per client address
 ```
 
-The test that resets a forgotten password needs a mailbox, and is skipped without `MAILBOX_URL`. `.github/workflows/e2e.yml` shows how to start one before the stack.
+The test that resets a forgotten password needs a mailbox, and is skipped without `MAILBOX_URL`. `.github/workflows/e2e.yml` shows how to start one before the stack. It changes the platform checkout's `compose.base.yaml` and `.env`, so use a checkout you can throw away.
 
 ## Deploy on Coolify
 
@@ -102,7 +102,20 @@ SH
 unset PASSWORD ADMIN_PASSWORD
 ```
 
-Once the platform can send email (set-piece-project's `docs/coolify.md`, "Email"), the sign-in page also offers a link for a forgotten password. Someone without an email address is told the same as everyone else but gets no email, so give everyone one. Until then, set a new temporary password with the `set-password` line above.
+Once the platform can send email (set-piece-project's `docs/coolify.md`, "Email"), the sign-in page also offers a link for a forgotten password. Someone without an email address is told the same as everyone else but gets no email, so give everyone one. Until then, give a person who forgot theirs a new temporary password:
+
+```sh
+cd /opt/stacks/set-piece-project
+read -rs PASSWORD && export PASSWORD   # the new temporary password, then Enter
+ADMIN_PASSWORD=$(cat secrets/keycloak_admin_password) && export ADMIN_PASSWORD
+docker exec -i -e ADMIN_PASSWORD -e PASSWORD -e THEIR_USERNAME=alice setpiece-keycloak-1 bash <<'SH'
+set -eu
+kc=/opt/keycloak/bin/kcadm.sh
+$kc config credentials --server http://localhost:8080 --realm master --user admin --password "$ADMIN_PASSWORD" > /dev/null
+$kc set-password -r setpiece --username "$THEIR_USERNAME" --new-password "$PASSWORD" --temporary
+SH
+unset PASSWORD ADMIN_PASSWORD
+```
 
 ### 2. The image
 

@@ -43,7 +43,8 @@ test("[1.5] a forgotten password is reset from the emailed link, and only the ne
   await page.getByRole("link", { name: /forgot/i }).click();
   await page.waitForURL(/\/reset-credentials/);
   await submit(page, { username });
-  // The platform answers after 4 s whoever was asked for, with the first page again and a message above the field.
+  // The platform answers after 4 s whoever was asked for (its .github/mail-probe checks that), with the first page again
+  // and a message above the field.
   await expect(page.locator("#kc-form-login #username")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".kc-feedback-text")).toContainText(/email/i);
 
