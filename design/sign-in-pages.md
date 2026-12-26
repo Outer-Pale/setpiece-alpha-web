@@ -38,8 +38,8 @@ One setting, `SUPPORT_CONTACT`: a line of plain text the operator types, such as
 | Password changed | Same browser | The link was opened in the browser that asked for it | No page: the person is signed in and lands in the app |
 | Password changed | Another browser | The link was opened somewhere else | `accountUpdatedTitle`, `accountUpdatedMessage`, and `backToApplication` |
 | Page expired | Default | A sign-in page that is no longer current, usually after Back | `pageExpiredTitle`, then two lines, each ending in the link `doClickHere` |
-| Can't continue | Link expired or used | A reset link already used, or too old and opened in another browser | `errorTitle`, then `expiredActionMessage` or `expiredActionTokenNoSessionMessage` |
-| Can't continue | Account turned off | The operator disabled the account | `errorTitle`, `accountDisabledMessage` |
+| Can't continue | Link expired or used | A reset link already used, or too old and opened in another browser | `errorTitle`, then `expiredActionMessage` or `expiredActionTokenNoSessionMessage`, and `backToApplication` |
+| Can't continue | Account turned off | The operator disabled the account | `errorTitle`, `accountDisabledMessage`, and `backToApplication` |
 | Can't continue | Cookies missing | The sign-in cookie expired or is blocked | `errorTitle`, `cookieNotFoundMessage`, and `backToApplication` |
 | Can't continue | Broken link | The link was cut short or is not Keycloak's | `errorTitle`, `invalidCodeMessage` |
 | Can't continue | Account with no email | Forgotten password for an account that has no email address | `errorTitle`, `invalidUserMessage` |
