@@ -42,7 +42,7 @@ One setting, plan 1.10's to add: a line of plain text the operator types, such a
 | Can't continue | Account turned off | The operator disabled the account | `errorTitle`, `accountDisabledMessage` |
 | Can't continue | Cookies missing | The sign-in cookie expired or is blocked | `errorTitle`, `cookieNotFoundMessage` |
 | Can't continue | Broken link | The link was cut short or is not Keycloak's | `errorTitle`, `invalidCodeMessage` |
-| Can't continue | Account with no email | Forgotten password for an account that has no email address | `errorTitle`, `invalidUserMessage` |
+| Sign in, username | Account with no email | Forgotten password for an account that has no email address. No email goes out | `emailSentMessage`, as for every other account |
 
 Faults in the platform's own set-up, such as a wrong return address (`invalidParameterMessage`), keep Keycloak's words under `errorTitle`: only the operator can act on them.
 
@@ -50,10 +50,11 @@ Faults in the platform's own set-up, such as a wrong return address (`invalidPar
 
 Found while checking the pages, for the plans that build them:
 
-- **Two answers show whether an account exists.** Forgotten password for an account with no email address, and a sign-in with a turned-off account's username (before any password), both go to the "Can't continue" page, while an unknown username does not. Plan 1.5 says a reset must not reveal this, so every account needs an email address. Without one the words are wrong too: the person typed no password, but `invalidUserMessage` is shared with the wrong-password case. For the turned-off account, the plan needs a decision.
-- **Response time can show it too.** Keycloak sends the email before it answers. With the mail server stopped, the first reset for a real account took 10 seconds, against 0.1 for an unknown one. A test mail server on the same machine showed no clear difference, but a slower real one could. Plan 1.5 should measure it with the real provider or send the email in the background.
+- **A turned-off account shows at sign-in.** Its username alone, before any password, goes to the "Can't continue" page, while an unknown username does not. Left as it is for now (plan 1.5, 26 Dec 2026, the project coordinator's call; Harry can change it): it shows only accounts that are turned off, and the words tell a real person what to do. Closing it means asking for the username and password on one page.
+- **A reset doesn't show whether an account exists** (plan 1.5). A real, unknown or turned-off account, and one with no email address, all get `emailSentMessage`. The error page this list once gave for an account with no email address did not come back when plan 1.5 tried it. Keycloak sends the email before it answers, which took up to 10 seconds against 0.02 for an unknown name, so the platform now holds every answer until 4 seconds after the form was sent. A mail server slower than that still makes the answer late.
 - **"Password changed" and "Can't continue" have no link back to the app** until the realm gives the app's client a base URL. Then Keycloak adds `backToApplication` to both.
-- **The reset link lasts 5 minutes** by default, which is short for a slow email. Plan 1.5 can lengthen it; the words follow by themselves.
+- **The reset link lasts 30 minutes** (plan 1.5; Keycloak's default is 5). The words follow by themselves.
+- **With no email set up, the sign-in page has no forgotten-password link** (plan 1.5), because no email could arrive.
 - **A mail server that is down looks like success** to the person, so only an alert can show it.
 
 ## Words for the pages
@@ -110,7 +111,7 @@ Found while checking the pages, for the plans that build them:
 
 ## Words for the reset email
 
-`{0}` is the link and `{3}` how long it lasts, such as "5 minutes". `\n` is a line break in the plain-text version.
+`{0}` is the link and `{3}` how long it lasts, such as "30 minutes". `\n` is a line break in the plain-text version.
 
 | key | words |
 |---|---|
