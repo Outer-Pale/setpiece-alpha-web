@@ -129,6 +129,11 @@ test("[AN-09] axe on every page and dialog", async ({ personPage, api }) => {
   await expect(page.getByRole("link", { name: example.name })).toBeVisible();
   await checkA11y(page);
 
+  // Plan 2.12: the filter's other choice.
+  await page.getByRole("radio", { name: "Shared with me" }).check();
+  await expect(page.getByRole("link", { name: example.name })).toHaveCount(0);
+  await checkA11y(page);
+
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const createDialog = page.getByRole("dialog", { name: "Create an example" });
   await createDialog.getByRole("button", { name: "Create" }).click();

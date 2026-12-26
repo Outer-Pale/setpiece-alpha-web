@@ -73,6 +73,51 @@ test("list: a 500 with retryable false offers no retry", () => {
   expect(screen.queryByRole("button", { name: words["action.retry"] })).toBeNull();
 });
 
+const row = (n: number, owner: boolean) => ({ id: `019b3a1e-0000-7000-8000-${String(n).padStart(12, "0")}`, name: `Row ${n}`, version: 1, access: { change: owner, share: owner } });
+const names = () => screen.queryAllByRole("link").map((a) => a.textContent);
+const choose = (key: "examples.filter.all" | "examples.filter.shared") => fireEvent.click(screen.getByRole("radio", { name: words[key] }));
+
+test("filter: All is chosen on arrival; Shared with me keeps only the rows the person doesn't own, and All brings them back", () => {
+  api.useExamples.mockReturnValue(query({ data: [row(3, true), row(2, false), row(1, false)] }));
+  render(<ExamplesPage />);
+  expect(screen.getByRole("group", { name: words["examples.filter"] })).toBeTruthy();
+  expect((screen.getByRole("radio", { name: words["examples.filter.all"] }) as HTMLInputElement).checked).toBe(true);
+  expect(names()).toEqual(["Row 3", "Row 2", "Row 1"]);
+  choose("examples.filter.shared");
+  expect(names()).toEqual(["Row 2", "Row 1"]);
+  expect(screen.getAllByText(words["access.viewer"])).toHaveLength(2);
+  expect(screen.getByText(words["examples.shared.cap"])).toBeTruthy();
+  expect(screen.queryByText(words["examples.cap"])).toBeNull();
+  choose("examples.filter.all");
+  expect(names()).toEqual(["Row 3", "Row 2", "Row 1"]);
+});
+
+test.each([
+  [0, "examples.shared.empty"],
+  [49, "examples.shared.empty"],
+  [50, "examples.shared.none-in-50"],
+] as const)("filter: nothing shared among %i rows shows %s", (count, key) => {
+  api.useExamples.mockReturnValue(query({ data: Array.from({ length: count }, (_, n) => row(n, true)) }));
+  render(<ExamplesPage />);
+  choose("examples.filter.shared");
+  expect(names()).toEqual([]);
+  expect(screen.getByRole("heading", { name: words[`${key}.title`] })).toBeTruthy();
+  expect(screen.getByText(words[`${key}.body`])).toBeTruthy();
+  expect(screen.queryByText(words["examples.shared.cap"])).toBeNull();
+});
+
+test("filter: a loading or failed list never reads as nothing shared", () => {
+  api.useExamples.mockReturnValue(query({ isPending: true }));
+  const { rerender } = render(<ExamplesPage />);
+  choose("examples.filter.shared");
+  expect(screen.getByRole("status", { name: words["examples.loading"] })).toBeTruthy();
+  expect(screen.queryByText(words["examples.shared.empty.title"])).toBeNull();
+  api.useExamples.mockReturnValue(query({ isError: true, error: problem(503, "authz-unavailable", true) }));
+  rerender(<ExamplesPage />);
+  expect(screen.getByText(catalogue["authz-unavailable"]!.title)).toBeTruthy();
+  expect(screen.queryByText(words["examples.shared.empty.title"])).toBeNull();
+});
+
 test("detail: loading", () => {
   api.useExample.mockReturnValue(query({ isPending: true }));
   render(<ExamplePage id={ID} />);
