@@ -34,13 +34,13 @@ Shows a welcome, a link to Examples, and what the alpha can and cannot do (it co
 
 ## Examples list
 
-Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show. A filter above the list has two choices, `examples.filter.all` (chosen on arrival) and `examples.filter.shared`, in a group named `examples.filter` for a screen reader. Shared with me shows the examples the person can read but doesn't own. It picks from the 50 rows the list holds; the API is not asked again. The filter shows in every state (plan 2.12).
+Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show. A filter above the list has two choices, `examples.filter.all` (chosen on arrival) and `examples.filter.shared`, in a group named `examples.filter` for a screen reader. Shared with me shows the examples the person can read but doesn't own. It picks from the rows the list holds, at most 50; the API is not asked again. The filter shows in every state (plan 2.12).
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Loading | `GET /v1/examples` has not answered | A loading placeholder in place of the list | Wait | T3-05 |
-| Empty | The list answered `[]`: the person owns nothing and nothing is shared with them | An empty state saying there are no examples yet | Create | T3-05 |
-| List | The list answered one or more rows, at most 50, ordered by id descending, which is newest first because ids are `uuidv7()` (`example.ts:48-69`, `migrations/0001_init.sql`); past OpenFGA's list limit the newest can be missing | One row per example: name, then "Owner" or "Viewer" from the `access` field (T1-02, B5); the latest-50 note | Open a row; Create | T3-05 |
+| Empty | `examples.filter.all` is chosen and the list answered `[]`: the person owns nothing and nothing is shared with them | An empty state saying there are no examples yet | Create | T3-05 |
+| List | `examples.filter.all` is chosen and the list answered one or more rows, at most 50, ordered by id descending, which is newest first because ids are `uuidv7()` (`example.ts:48-69`, `migrations/0001_init.sql`); past OpenFGA's list limit the newest can be missing | One row per example: name, then "Owner" or "Viewer" from the `access` field (T1-02, B5); the latest-50 note | Open a row; Create | T3-05 |
 | Shared with me | (not in the spec's inventory) `examples.filter.shared` is chosen and some rows are shared | Those rows, each marked `access.viewer`, then `examples.shared.cap` | Open a row; show all; Create | Plan 2.12 |
 | Nothing shared | (not in the spec's inventory) `examples.filter.shared` is chosen, no row is shared, and the list held fewer than 50 | `examples.shared.empty.title`, `examples.shared.empty.body` | Show all; Create | Plan 2.12 |
 | None shared in the latest 50 | (not in the spec's inventory) `examples.filter.shared` is chosen, no row is shared, and the list held 50, so older ones may be. Never "Nothing shared" | `examples.shared.none-in-50.title`, `examples.shared.none-in-50.body` | Show all; Create | Plan 2.12 |

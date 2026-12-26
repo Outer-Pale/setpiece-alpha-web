@@ -24,7 +24,7 @@ export function ExamplesPage() {
     <>
       <PageHeading>{words["examples.heading"]}</PageHeading>
       <CreateDialog />
-      <fieldset className="flex gap-4">
+      <fieldset className="my-2 flex gap-4">
         <legend className="sr-only">{words["examples.filter"]}</legend>
         {FILTERS.map((choice) => (
           <label key={choice} className="flex items-center gap-2 text-sm">
