@@ -22,8 +22,8 @@ interface TokenResponse {
   expires_in: number;
 }
 
-/** POSTs a form and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
-export function postForm(url: URL, form: URLSearchParams): Promise<{ status: number; body: unknown }> {
+/** POSTs a form for the browser at `address` and parses the JSON answer. On https, Kong's certificate is trusted through NODE_EXTRA_CA_CERTS (R1.4). */
+export function postForm(url: URL, form: URLSearchParams, address: string | undefined): Promise<{ status: number; body: unknown }> {
   return new Promise((resolve, reject) => {
     const body = form.toString();
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
@@ -31,7 +31,14 @@ export function postForm(url: URL, form: URLSearchParams): Promise<{ status: num
       url,
       {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "content-length": Buffer.byteLength(body) },
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          accept: "application/json",
+          "content-length": Buffer.byteLength(body),
+          // Kong's speed limit counts this call against the browser's address, not the helper's. A connection already
+          // reset has no address, and its call still goes out.
+          ...(address === undefined ? {} : { "x-forwarded-for": address }),
+        },
         timeout: TOKEN_TIMEOUT_MS,
       },
       (res) => {
@@ -137,7 +144,7 @@ export function callbackRoute(
   const clientSecret = context.secret("keycloak_alpha_web_secret");
   const issuer = `${publicUrl}/realms/setpiece`;
 
-  async function exchange(code: string, signIn: PendingSignIn): Promise<{ tokens: TokenResponse; profile: Profile }> {
+  async function exchange(code: string, signIn: PendingSignIn, address: string | undefined): Promise<{ tokens: TokenResponse; profile: Profile }> {
     const form = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -146,7 +153,7 @@ export function callbackRoute(
       client_secret: clientSecret,
       code_verifier: signIn.verifier,
     });
-    const { status, body } = await postForm(tokenUrl, form);
+    const { status, body } = await postForm(tokenUrl, form, address);
     // A 429 is Kong's rate limit, which passes in a moment (OP-461).
     if (status >= 500 || status === 0 || status === 429) throw new Unavailable(`token endpoint ${status}`);
     // Keycloak refusing the helper's own client is a deployment fault, so signing in again can't help (RFC 6749 §5.2).
@@ -177,7 +184,7 @@ export function callbackRoute(
       const signIn = given !== undefined && browserStates.includes(given) ? pending.take(given) : undefined;
       if (signIn === undefined) throw new Refused("state");
       if (typeof query.code !== "string" || query.code === "") throw new Refused("no code");
-      const { tokens, profile } = await exchange(query.code, signIn);
+      const { tokens, profile } = await exchange(query.code, signIn, request.ip);
       const old = readCookie(request, SESSION_COOKIE);
       if (old !== undefined && old !== "") context.sessions.destroy(old);
       const session = context.sessions.create({

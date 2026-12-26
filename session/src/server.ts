@@ -25,9 +25,13 @@ export const SERVICE_NAME = "web-session";
  * The Fastify app on the chassis logger. Fastify's own request log is off: it writes the full URL,
  * and the sign-in callback's query string carries the code (R1, AN-03). This one logs the path only,
  * and never a header, so no cookie value reaches a log line.
+ *
+ * `trustedProxies` (config.ts) decides request.ip, the browser's address, which the helper names to Kong
+ * for its per-address speed limit: Fastify takes the last X-Forwarded-For address that isn't a trusted proxy's.
  */
-export async function buildApp(logger: ChassisLogger, lifecycle: Lifecycle): Promise<FastifyInstance> {
+export async function buildApp(logger: ChassisLogger, lifecycle: Lifecycle, trustedProxies = ""): Promise<FastifyInstance> {
   const app = Fastify({
+    trustProxy: trustedProxies === "" ? false : trustedProxies,
     loggerInstance: logger as FastifyBaseLogger,
     // The request id goes in the fixed field correlation_id.
     logController: new LogController({ disableRequestLogging: true, requestIdLogLabel: "correlation_id" }),
@@ -101,7 +105,7 @@ export async function run(options: RunOptions): Promise<FastifyInstance> {
   const secrets = Object.fromEntries(SECRETS.map((name) => [name, config.secret(name)]));
   const logger = createChassisLogger({ service: SERVICE_NAME, level: settings.logLevel, secrets });
   installReporter(logger);
-  const app = await buildApp(logger, sharedLifecycle);
+  const app = await buildApp(logger, sharedLifecycle, settings.trustedProxies);
   // The one session store of the process, shared by every route that signs in, refreshes or signs out.
   const sessions = memorySessionStore<SessionData>({
     logger,

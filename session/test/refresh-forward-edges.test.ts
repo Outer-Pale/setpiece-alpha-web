@@ -83,7 +83,7 @@ async function setup(opts: { token?: Answer; logout?: Answer } = {}) {
       clientId: "setpiece-alpha-web",
       tenantsFile,
       sessionIdleSeconds: 1800,
-      sessionMaxSeconds: 36000,
+      trustedProxies: "", sessionMaxSeconds: 36000,
     },
     secret: (name) => {
       if (name === "keycloak_alpha_web_secret") return "s3cret";

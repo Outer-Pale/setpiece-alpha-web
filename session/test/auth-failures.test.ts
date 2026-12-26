@@ -63,7 +63,7 @@ async function helper(kongUrl: string): Promise<FastifyInstance> {
       clientId: CLIENT_ID,
       tenantsFile,
       sessionIdleSeconds: 1800,
-      sessionMaxSeconds: 36000,
+      trustedProxies: "", sessionMaxSeconds: 36000,
     },
     tokenFor: async () => "lapsed",
     secret: (name) => {

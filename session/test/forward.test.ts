@@ -53,7 +53,7 @@ function raw(path: string, headers: Record<string, string>): Promise<{ status: n
   });
 }
 
-test("only Kong's kept headers go upstream, with the session's token; no cookie, tenant or identity header", async () => {
+test("only Kong's kept headers go upstream, with the session's token; no cookie, tenant or identity header, and the connection's address", async () => {
   const res = await fetch(`${base}/api/v1/examples`, {
     headers: {
       ...CSRF,
@@ -71,7 +71,8 @@ test("only Kong's kept headers go upstream, with the session's token; no cookie,
   const h = kong.seen[0]!.headers;
   expect(h["authorization"]).toBe("Bearer tok-A");
   expect(h["accept"]).toBe("application/json");
-  for (const name of ["cookie", "x-tenant-id", "x-chassis-internal-token", "x-forwarded-for", "x-setpiece-csrf"]) {
+  expect(h["x-forwarded-for"]).toBe("127.0.0.1");
+  for (const name of ["cookie", "x-tenant-id", "x-chassis-internal-token", "x-setpiece-csrf"]) {
     expect(h[name]).toBeUndefined();
   }
 });
