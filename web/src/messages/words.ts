@@ -51,6 +51,7 @@ export const words = {
   "details.build": "Build: {build}",
   "shell.skip": "Skip to content",
   "page.title": "{page} · Setpiece alpha",
+  "contact.help": "Need help? Contact {contact}.",
 } as const;
 
 /** Fills `{name}` placeholders. */

@@ -4,14 +4,16 @@ What the person reads for every Problem code and state the stack can send, and w
 
 ## How to read it
 
-- **Columns.** `key` is a Problem `code`, a status row (`status:429`, `status:4xx`, `status:5xx`), or a state the app finds itself (`no-connection`, `not-found-or-no-access`, `sign-in-stalled`, `app-error`). `source` says who sends it. `action` is one of `retry`, `sign-in`, `go-back`, `report`, `none`. `input kept` says whether a form's typed text survives.
+- **Columns.** `key` is a Problem `code`, a status row (`status:429`, `status:4xx`, `status:5xx`), or a state the app finds itself (`no-connection`, `not-found-or-no-access`, `sign-in-stalled`, `app-error`). `source` says who sends it. `action` is one of `retry`, `sign-in`, `sign-out`, `go-back`, `report`, `none`. `input kept` says whether a form's typed text survives.
 - **Picking a row.** By the answer's `code` (an underscore read as a hyphen); if no row has that code, or the answer is not a Problem, by `status:<nnn>`; then by `status:4xx` or `status:5xx`. With no answer at all, `no-connection`.
-- **Reads.** A 400, 403 or 404 on a read of one example uses `not-found-or-no-access`, whatever the code, after one request and no retry (A6, AF-24; review X-13). A 404 on a change is the flow's Deleted state (`design/flow-conflict.md`). So `forbidden` is for a refused change, a refused list read or create, and the helper's CSRF or Origin check; `not-found` is for unknown paths and the helper's 404.
+- **Reads.** A 400, 403 or 404 on a read of one example uses `not-found-or-no-access`, whatever the code (except `no-organization`), after one request and no retry (A6, AF-24; review X-13). A 404 on a change is the flow's Deleted state (`design/flow-conflict.md`). So `forbidden` is for a refused change, a refused list read or create, and the helper's CSRF or Origin check; `not-found` is for unknown paths and the helper's 404.
 - **Retry.** The action column suggests what to do; it never turns on a Retry button by itself. Retry on screen follows the answer's `retryable` (T3-03's `canRetry`). No row says `retry`, or "try again", when any source of its code sends `retryable: false`. An answer that is not a Problem with status 429, 502, 503 or 504, or no answer at all, counts as retryable.
 - **Details line.** Under every message the app shows the code and `instance` in small type, for bug reports. It never shows `detail`, and no code appears in the title or body.
 - **Flow words win in their own panels.** A branch in `design/flow-conflict.md` or `design/flow-share.md` with its own Words key uses that key (for example `unshare.failed`); a branch that names only a code uses its row here (T4 review, decision 3). The 412 conflict panel is the flow's; the `precondition-failed` row only repeats its heading.
 - **Shown by the helper.** `sign-in-failed` and `unavailable` are also shown on the helper's sign-in failure page, which has no script: the row's title and body, and a link to sign in (review X-6).
-- **Rows for one state share a title,** so the person sees one state, with a body that fits the cause. The eight states have eight titles: 401, 403, 404, 429, 500, 503, 504 and no connection.
+- **Account not set up.** `no-organization` is proposed (People and access plan, 1.7): the code edge-auth is to send, in place of a plain `forbidden`, for a person who is signed in but in no organisation. Nothing works for that person, so on any call, a read included, the row takes the whole page (`design/screens.md`, Shell). edge-auth's other refusals stay `forbidden`.
+- **Contact line.** When the operator has set a contact, the words `contact.help` (`design/screens.md`) show under the body of every row whose action is `retry`, `report` or `sign-out`, and of `sign-in-stalled`, `sign-in-failed`, `logout-failed` and `deadline-exceeded`. The helper's failure page shows it too. With no contact set the line is left out, and every body still makes sense without it. The other rows name what to do themselves, so they never show it. Proposed, for plan 1.10.
+- **Rows for one state share a title,** so the person sees one state, with a body that fits the cause. The eight states have eight titles: 401, 403, 404, 429, 500, 503, 504 and no connection. `no-organization` is a 403 with a title of its own.
 
 ## Catalogue
 
@@ -21,6 +23,7 @@ What the person reads for every Problem code and state the stack can send, and w
 | sign-in-stalled | none | web app (T3-04 loop guard) | Sign-in did not complete | Your browser may be blocking this site's cookies. Sign in once more, and report it if it happens again. | sign-in | yes |
 | sign-in-failed | 400 | helper (sign-in failure page) | Sign-in didn't work | Start again from the sign-in page. | sign-in | no |
 | logout-failed | 502 | helper (sign-out) | Sign-out may not have finished | You are signed out of this app, but maybe not everywhere. Sign in and sign out again to finish. | sign-in | no |
+| no-organization | 403 | edge-auth (from plan 1.8) | Your account isn't set up | You are signed in, but your account isn't in an organisation yet. Ask the person who gave you your account to add you, then sign out and sign in again. | sign-out | no |
 | forbidden | 403 | chassis, edge-auth, permissions, helper | You can't do this | You don't have permission to do this. If you think you should, ask the example's owner. | go-back | yes |
 | not-found | 404 | chassis, Kong, helper | Not found | The page or item you asked for isn't here. Go back to your examples. | go-back | yes |
 | not-found-or-no-access | 400, 403 or 404 on a read | web app | Example not available | It may have been deleted, or it hasn't been shared with you. | go-back | no |
@@ -72,6 +75,7 @@ Read at set-piece-project `cefd8de` (`contracts/SOURCE`) and the chassis `0.12.1
 | sign-in-stalled | T3-04's loop guard (`design/screens.md`, Shell) |
 | sign-in-failed | helper callback, 400 (review X-6) |
 | logout-failed | helper `POST /auth/logout`, 502 (R1 browser contract) |
+| no-organization | not sent yet: plan 1.8 splits it from edge-auth's `forbidden` (`authorize.ts:57`) |
 | forbidden | chassis-authz `check.js:90`; chassis-http `auth/callers.js:13`, `:29`; edge-auth `authorize.ts:32`, `:57`, `:58`; permissions `routes/grants.ts:51` (through a revoke, `revoke.js:88`); helper (contract) |
 | not-found | chassis-http `error-handler.js:123`; chassis-db `change.js:19`; chassis-authz `stored.js:26`, `revoke.js:123`; Kong `kong/kong.yaml:1849`; helper (contract) |
 | not-found-or-no-access | app rule for a read (review X-13; `design/screens.md`, Example detail) |
