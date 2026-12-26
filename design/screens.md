@@ -34,14 +34,17 @@ Shows a welcome, a link to Examples, and what the alpha can and cannot do (it co
 
 ## Examples list
 
-Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show. Plan 2.12 adds a "Shared with me" filter (`design/share-by-name.md`).
+Shows, at `/examples`, each example the person can read with its name and access (Owner or Viewer), a Create button, and a note that only the latest 50 show. A filter above the list has two choices, `examples.filter.all` (chosen on arrival) and `examples.filter.shared`, in a group named `examples.filter` for a screen reader. Shared with me shows the examples the person can read but doesn't own. It picks from the 50 rows the list holds; the API is not asked again. The filter shows in every state (plan 2.12).
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Loading | `GET /v1/examples` has not answered | A loading placeholder in place of the list | Wait | T3-05 |
 | Empty | The list answered `[]`: the person owns nothing and nothing is shared with them | An empty state saying there are no examples yet | Create | T3-05 |
 | List | The list answered one or more rows, at most 50, ordered by id descending, which is newest first because ids are `uuidv7()` (`example.ts:48-69`, `migrations/0001_init.sql`); past OpenFGA's list limit the newest can be missing | One row per example: name, then "Owner" or "Viewer" from the `access` field (T1-02, B5); the latest-50 note | Open a row; Create | T3-05 |
-| Error | The list failed: any status the catalogue covers, or no connection | The catalogue message for the code, in place of the list | Retry when the Problem is `retryable` | T3-05, T3-09 |
+| Shared with me | (not in the spec's inventory) `examples.filter.shared` is chosen and some rows are shared | Those rows, each marked `access.viewer`, then `examples.shared.cap` | Open a row; show all; Create | Plan 2.12 |
+| Nothing shared | (not in the spec's inventory) `examples.filter.shared` is chosen, no row is shared, and the list held fewer than 50 | `examples.shared.empty.title`, `examples.shared.empty.body` | Show all; Create | Plan 2.12 |
+| None shared in the latest 50 | (not in the spec's inventory) `examples.filter.shared` is chosen, no row is shared, and the list held 50, so older ones may be. Never "Nothing shared" | `examples.shared.none-in-50.title`, `examples.shared.none-in-50.body` | Show all; Create | Plan 2.12 |
+| Error | The list failed: any status the catalogue covers, or no connection. With either filter choice, as with Loading | The catalogue message for the code, in place of the list | Retry when the Problem is `retryable` | T3-05, T3-09 |
 
 ## Create
 
@@ -120,7 +123,7 @@ One state for each status and for no connection. Overlay or page as the catalogu
 
 ## Words for Home, the list and the detail
 
-Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. OP-458 added `shell.skip`, the skip link that is the first Tab stop on every shell page. OP-457 added `page.title`, the document title of every page, where `{page}` is the page's heading. The People and access plan's 1.7 added `contact.help`, where `{contact}` is the operator's contact setting (`design/sign-in-pages.md`, Contact); `design/message-catalogue.md` says which messages show it. Harry has not approved them yet, except `contact.help` (26 Dec 2026, with `design/sign-in-pages.md`): change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
+Proposed by T3-05 (OP-434), because no other design file had words for these. T3-06 (OP-437) added the rows from `create.heading` down, for the create, rename and delete dialogs; a server field error on Name shows the body of catalogue row `validation-failed`. T3-04 (OP-433) added the rows from `shell.account` down, for the person menu, Profile and Signed out, taking the words already quoted in this file and `site-map.md`. T3-09 (OP-435) added `details.build`, the build stamp line of the error boundary's bug-report block. OP-458 added `shell.skip`, the skip link that is the first Tab stop on every shell page. OP-457 added `page.title`, the document title of every page, where `{page}` is the page's heading. The People and access plan's 1.7 added `contact.help`, where `{contact}` is the operator's contact setting (`design/sign-in-pages.md`, Contact); `design/message-catalogue.md` says which messages show it. The same plan's 2.12 added the rows from `examples.filter` to `examples.shared.none-in-50.body`, for the "Shared with me" filter. Harry has not approved them yet, except `contact.help` (26 Dec 2026, with `design/sign-in-pages.md`): change them here, and `web/test/messages.test.ts` makes the app follow. Errors use `design/message-catalogue.md`; the not-found state is its row `not-found-or-no-access`.
 
 | key | words |
 |---|---|
@@ -136,6 +139,14 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | examples.empty.title | No examples yet |
 | examples.empty.body | Examples you create, or that are shared with you, show here. |
 | examples.cap | Only your latest 50 examples show. |
+| examples.filter | Show |
+| examples.filter.all | All examples |
+| examples.filter.shared | Shared with me |
+| examples.shared.empty.title | Nothing is shared with you |
+| examples.shared.empty.body | When a colleague shares an example with you, it shows here. |
+| examples.shared.cap | Only examples among your latest 50 show. |
+| examples.shared.none-in-50.title | Nothing in your latest 50 examples is shared with you |
+| examples.shared.none-in-50.body | Older examples may be shared with you, but they don't show here. |
 | example.loading | Loading the example |
 | example.version | Version {version} |
 | access.owner | Owner |

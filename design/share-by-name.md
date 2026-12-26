@@ -1,8 +1,8 @@
 # Share by name
 
-The words and states of the rebuilt Share dialog and of the "Shared with me" filter on the list (People and access plan, 2.9). Behaviour and words only, no looks. **Proposed: Harry has not approved these words yet.** Change them here first.
+The words and states of the rebuilt Share dialog (People and access plan, 2.9). The "Shared with me" filter on the list is in `design/screens.md`, Examples list. Behaviour and words only, no looks. **Proposed: Harry has not approved these words yet.** Change them here first.
 
-**Not in the app yet.** Until plan 2.11 merges, the app follows `design/flow-share.md`. "When 2.11 and 2.12 merge", at the end, says what each one moves.
+**Not in the app yet.** Until plan 2.11 merges, the app follows `design/flow-share.md`. "When 2.11 merges", at the end, says what it moves.
 
 ## What changes
 
@@ -119,30 +119,7 @@ Removing asks first (L8) because it takes effect at once, and because sharing ag
 
 `access.owner` is in `design/screens.md`; the `conflict.*` and `deleted.*` words are in `design/flow-conflict.md`. `{query}` is what the person typed, trimmed.
 
-## Shared with me
-
-A filter on the examples list with two choices, `examples.filter.all` (chosen on arrival) and `examples.filter.shared`, in a group named `examples.filter` for a screen reader. Shared with me shows the examples the person can read but doesn't own. The list holds only the latest 50, and the words assume the filter picks from those 50; if plan 2.12 filters on the server instead, change the last three rows of words here first.
-
-| Id | State | When | What the person sees |
-|---|---|---|---|
-| F1 | All | `examples.filter.all` is chosen | The list as today, with its own empty state and `examples.cap` |
-| F2 | Shared | `examples.filter.shared` is chosen and some rows are shared | Those rows, each marked `access.viewer`, then `examples.shared.cap` |
-| F3 | Nothing shared | None are shared, and the list held fewer than 50 | `examples.shared.empty.title`, `examples.shared.empty.body` |
-| F4 | None in the latest 50 | None are shared, and the list held 50, so older ones may be | `examples.shared.none-in-50.title`, `examples.shared.none-in-50.body`. Never F3 |
-| F5 | Loading or failed | The list has not answered, or failed | As today: `examples.loading`, or the catalogue row in place of the list. Never F3 |
-
-| Key | Text |
-|---|---|
-| `examples.filter` | Show |
-| `examples.filter.all` | All examples |
-| `examples.filter.shared` | Shared with me |
-| `examples.shared.empty.title` | Nothing is shared with you |
-| `examples.shared.empty.body` | When a colleague shares an example with you, it shows here. |
-| `examples.shared.cap` | Only examples among your latest 50 show. |
-| `examples.shared.none-in-50.title` | Nothing in your latest 50 examples is shared with you |
-| `examples.shared.none-in-50.body` | Older examples may be shared with you, but they don't show here. |
-
-## When 2.11 and 2.12 merge
+## When 2.11 merges
 
 Plan 2.11, in the same PR as the dialog:
 
@@ -151,5 +128,3 @@ Plan 2.11, in the same PR as the dialog:
 - Updates `design/flow-conflict.md`: C4 and C5 (`conflict.cancel` leaves the dialog open, there is no person id field, and there is one dialog), the note on `{id}`, and its references to `flow-share.md` S7 to S9, which move here.
 - Updates `design/screens.md`: the intro's note on where share words live, the Example detail section (no Remove access button, and the viewers list is now built, in the dialog), its Remove access dialog row, the Share section, and `me.person-id.hint`, which tells colleagues to paste the id. Its new words: "Colleagues see this id when your name can't be loaded."
 - Updates `design/site-map.md`, where Remove access is listed as a dialog, and "Flow words win" in `design/message-catalogue.md`, which must name this file.
-
-Plan 2.12 moves the filter's words to the words table in `design/screens.md` and copies them to `web/src/messages/words.ts`, moves its states to Examples list, and deletes the Shared with me section here, so one file owns them.

@@ -49,6 +49,7 @@ async function untilListShows(page: Page, check: () => Promise<void>): Promise<v
 
 test("[A4] [A5] a shared example is read-only for Bob, and gone once his access is removed", async ({ api, personPage }) => {
   const example = await (await api("alice")).createExample();
+  const bobsOwn = await (await api("bob")).createExample();
   const bob = await personPage("bob");
   const alice = await personPage("alice");
   const bobId = await personId(bob);
@@ -67,6 +68,14 @@ test("[A4] [A5] a shared example is read-only for Bob, and gone once his access 
   // Step 4 (A4): in Bob's list, marked Viewer.
   const row = bob.getByRole("listitem").filter({ has: bob.getByRole("link", { name: example.name, exact: true }) });
   await untilListShows(bob, () => expect(row).toContainText(shareWords["viewer.label"], { timeout: 1_000 }));
+
+  // Plan 2.12: "Shared with me" keeps Alice's example and drops the one Bob owns.
+  const own = bob.getByRole("link", { name: bobsOwn.name, exact: true });
+  await expect(own).toBeVisible();
+  await bob.getByRole("radio", { name: words["examples.filter.shared"] }).check();
+  await expect(own).toHaveCount(0);
+  await expect(row).toBeVisible();
+  await expect(bob.getByRole("listitem").filter({ hasText: words["access.owner"] })).toHaveCount(0);
 
   // He opens it: name, version and Viewer, and none of the change actions, by role and name.
   await row.getByRole("link", { name: example.name, exact: true }).click();

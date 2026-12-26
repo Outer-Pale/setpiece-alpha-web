@@ -5,8 +5,9 @@ export type Access = Example["access"];
 
 // The person's access to an example (B5, T1-02): only the owner has
 // `can_change` and `can_share` (model.fga), so either flag means Owner.
-export const accessWord = (access: Access): string =>
-  access.change || access.share ? words["access.owner"] : words["access.viewer"];
+export const isOwner = (access: Access): boolean => access.change || access.share;
+
+export const accessWord = (access: Access): string => (isOwner(access) ? words["access.owner"] : words["access.viewer"]);
 
 // The person id pattern sample checks (example.ts:173, the contract's `user`),
 // applied after trimming spaces and lowercasing (design/flow-share.md, S3).
