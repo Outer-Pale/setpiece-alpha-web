@@ -78,6 +78,16 @@ jobs:
         run: |
           (pnpm --filter e2e exec playwright install --with-deps chromium firefox > /tmp/pw-install.log 2>&1;
            echo "rc=$?" >> /tmp/pw-install.log; touch /tmp/pw-install.done) &
+      # Keycloak emails the link for a forgotten password (plan 1.5). The platform's own test mailbox takes it: outside
+      # the stack, over TLS, with a password that Keycloak reads as the operator's supplied secret.
+      - name: A mailbox for the password tests
+        run: |
+          cd platform
+          .github/mail-probe start compose.base.yaml
+          .github/mail-probe env >> .env
+          scripts/secrets-init
+          scripts/secret-set smtp_password < mail-probe/password
+          echo MAILBOX_URL=http://127.0.0.1:8025 >> "$GITHUB_ENV"
       - name: Start the platform and the helper (scripts/alpha-up)
         id: up
         run: scripts/alpha-up platform
