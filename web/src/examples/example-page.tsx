@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useExample } from "@/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { catalogue } from "@/messages/catalogue";
@@ -9,8 +9,7 @@ import { DeletedState, type ChangeTracker } from "./conflict";
 import { DeleteDialog } from "./delete";
 import { ProblemState } from "./problem-state";
 import { RenameDialog } from "./rename";
-import { ShareDialog } from "./share-dialog";
-import { UnshareDialog } from "./unshare";
+import { ShareDialog, type Kept } from "./share-dialog";
 import { PageHeading } from "@/shell/page-heading";
 
 // A 400, 403 or 404 on the read is one state, after one request: the retry
@@ -19,7 +18,7 @@ const NOT_AVAILABLE = new Set([400, 403, 404]);
 
 // Example detail (design/screens.md): name, version, the person's access, and
 // only the actions that access allows (AF-13, A4): a viewer sees none, not
-// greyed ones. A share or unshare that worked leaves its notice here.
+// greyed ones.
 export function ExamplePage({ id }: { id: string }) {
   const example = useExample(id);
   // design/flow-conflict.md: while a change sent from this page is open, a 404
@@ -38,8 +37,13 @@ export function ExamplePage({ id }: { id: string }) {
     [],
   );
   const deleted = change && (gone || example.error?.status === 404) ? change : null;
-  const [notice, setNotice] = useState<string>();
+  // design/share-by-name.md: people whose removal failed keep their row while this page is open, and a list of who
+  // has access that finds no example (N18) is the page's own "Example not available".
+  const [kept, setKept] = useState<Kept>({});
+  const [missing, setMissing] = useState(false);
+  const onMissing = useCallback(() => setMissing(true), []);
   if (deleted) return <DeletedState id={id} yourText={deleted.yourText} />;
+  if (missing) return <NotAvailable />;
   if (example.isPending) {
     return (
       <div role="status" aria-label={words["example.loading"]} className="flex flex-col gap-2">
@@ -50,16 +54,7 @@ export function ExamplePage({ id }: { id: string }) {
   }
   if (example.isError) {
     const error = example.error;
-    if (error.status !== undefined && NOT_AVAILABLE.has(error.status)) {
-      const state = catalogue["not-found-or-no-access"]!;
-      return (
-        <>
-          <PageHeading>{state.title}</PageHeading>
-          <p>{state.body}</p>
-          <Link to="/examples">{words["action.to-list"]}</Link>
-        </>
-      );
-    }
+    if (error.status !== undefined && NOT_AVAILABLE.has(error.status)) return <NotAvailable />;
     return <ProblemState error={error} onRetry={() => void example.refetch()} />;
   }
   const { data, etag } = example.data;
@@ -73,12 +68,22 @@ export function ExamplePage({ id }: { id: string }) {
         <div className="flex gap-2">
           {access.change && <RenameDialog example={data} etag={etag} tracker={tracker} />}
           {access.change && <DeleteDialog example={data} etag={etag} tracker={tracker} />}
-          {access.share && <ShareDialog example={data} etag={etag} onDone={setNotice} tracker={tracker} />}
-          {access.share && <UnshareDialog example={data} etag={etag} onDone={setNotice} tracker={tracker} />}
+          {access.share && (
+            <ShareDialog example={data} etag={etag} tracker={tracker} kept={kept} setKept={setKept} onMissing={onMissing} />
+          )}
         </div>
       )}
-      {/* Always rendered, so the notice is announced when it appears (OP-444). */}
-      <p role="status">{notice}</p>
+    </>
+  );
+}
+
+function NotAvailable() {
+  const state = catalogue["not-found-or-no-access"]!;
+  return (
+    <>
+      <PageHeading>{state.title}</PageHeading>
+      <p>{state.body}</p>
+      <Link to="/examples">{words["action.to-list"]}</Link>
     </>
   );
 }

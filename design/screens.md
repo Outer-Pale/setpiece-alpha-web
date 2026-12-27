@@ -6,7 +6,7 @@ How to read it:
 
 - One section per inventory screen, in the spec's order. The State cell holds only the state's name; notes go in "When".
 - Rows marked "(not in the spec's inventory)" are states or dialogs the code or another plan makes real. "When" names the fact.
-- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), and the conflict, deleted, share and unshare words from the flow files (T4-02, OP-424). Where this file quotes a string, the review's interface contract already fixed it. This file owns Profile's copy failed line and the table "Words for Home, the list and the detail" at the end (OP-434, proposed and not yet approved by Harry).
+- Words are not owned here. Messages come from `design/message-catalogue.md` (T4-03, OP-425), the conflict and deleted words from `design/flow-conflict.md` (T4-02, OP-424), and the share, unshare and holders words from `design/share-by-name.md` (plan 2.9). Where this file quotes a string, the review's interface contract already fixed it. This file owns Profile's copy failed line and the table "Words for Home, the list and the detail" at the end (OP-434, proposed and not yet approved by Harry).
 - Code facts are from set-piece-project `main` (`services/sample/src/routes/example.ts`, `services/sample/src/authz/model.fga`) and chassis `main`.
 - Routes and the navigation are in `design/site-map.md`.
 
@@ -59,32 +59,22 @@ A dialog on the list with one Name field. Saving creates the example and opens i
 
 ## Example detail
 
-Shows, at `/examples/:id`, the example's name, version and the person's access, with Rename, Delete, Share and Remove access for someone who may change and share it. The viewers list is not built (B6 deferred, review X-10).
+Shows, at `/examples/:id`, the example's name, version and the person's access, with Rename, Delete and Share for someone who may change and share it. The list of who has access is in the Share dialog.
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
 | Loading | `GET /v1/examples/{id}` has not answered | A loading placeholder | Wait | T3-05 |
-| Owner | The read answered with `access.change` and `access.share` true. The `access` field comes with T1-02 (B5); it is not on `main` yet. Only the owner has `can_change` and `can_share` (`model.fga`) | Name as the page heading, version, "Owner", and Rename, Delete, Share, Remove access | Any of the four | T3-05, T3-06, T3-08 |
+| Owner | The read answered with `access.change` and `access.share` true. The `access` field comes with T1-02 (B5); it is not on `main` yet. Only the owner has `can_change` and `can_share` (`model.fga`) | Name as the page heading, version, "Owner", and Rename, Delete, Share | Any of the three | T3-05, T3-06, T3-08 |
 | Viewer | The read answered with both `access` flags false (T1-02); a viewer has `can_read` only (`model.fga`) | Name, version, "Viewer"; no change actions at all, not greyed ones | Read; go back to the list | T3-05 |
 | Not found or no access | The read answered 400 (malformed id, `validation-failed`, before any check: `example.ts:12`, `:34`), 403 or 404. One request, no retry (A6, AF-24) | Catalogue key `not-found-or-no-access`, title "Example not available" (review X-13) | Go to the list | T3-05, T3-09 |
 | Conflict | A rename, delete, share or unshare answered 412: the example changed since it was read. Share and unshare change the version too (`example.ts:176`, `:207`) | The conflict panel, heading "This example changed", the current name and version, and the person's change kept (flow file, T4-02) | Apply my change or Discard my change, and the per-action buttons in review X-2 | T3-07 |
 | Deleted | A change answered 404 because the row is gone (`requireStored` answers 404 before any version check), or the refetch after a 412 answered 404 | Heading "This example was deleted" (flow file, T4-02) | Go to the list | T3-07 |
 | Rename dialog | (not in the spec's inventory) AF-13. States: typing, invalid (as Create), saving, failed (catalogue message, name kept, retry reuses the key) | The Name field with the current name, Save | Save; cancel | T3-06 |
 | Delete confirmation | (not in the spec's inventory) AF-13: "delete asks to confirm". States: confirm, saving, failed | A confirmation naming the example; Delete | Delete; cancel | T3-06 |
-| Remove access dialog | (not in the spec's inventory) AF-15. Person id field. States: valid, invalid id, saving, failed. A failed revoke stores nothing (`example.ts:203`) | On failure, flow key `unshare.failed`; on success, flow key `unshare.done` | Remove access; retry, which reuses the key; cancel | T3-08 |
 
 ## Share
 
-A dialog on the detail page with a Person id field and a hint to copy the id from the colleague's Profile page. Share takes a raw person id; there is no lookup by name (`example.ts:154`, `:168`). Plan 2.11 replaces this dialog and Remove access with the one in `design/share-by-name.md`.
-
-| State | When | What the person sees | What they can do | Built by |
-|---|---|---|---|---|
-| Valid | The field holds a lowercase UUID | The field and Share | Share; cancel | T3-08 |
-| Invalid id | The field is empty or not a UUID, checked before sending; or the service answers 400 `validation-failed` with pointer `/user` | The field error next to Person id | Fix the id | T3-08 |
-| Saving | The share is in flight | Share shows busy and cannot fire again | Wait | T3-08 |
-| Failed | The share failed: a retryable Problem, no connection, or 412 (goes to Conflict) | The catalogue message; the id kept | Retry, which reuses the key; cancel | T3-08, T3-09 |
-
-On success the dialog closes and shows flow key `share.done`.
+A dialog on the detail page: find a colleague by name and share, with the list of who has access underneath, where access is removed. Its states and words are in `design/share-by-name.md` (plan 2.11).
 
 ## Profile
 
@@ -177,7 +167,7 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | me.name | Name |
 | me.email | Email |
 | me.person-id | Person id |
-| me.person-id.hint | Colleagues paste this id to share an example with you. |
+| me.person-id.hint | Colleagues see this id when your name can't be loaded. |
 | action.copy | Copy |
 | me.copied | Copied |
 | me.copy-failed | Couldn't copy. Select the id and copy it yourself. |

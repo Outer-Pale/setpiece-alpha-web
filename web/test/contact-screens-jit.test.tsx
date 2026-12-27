@@ -9,7 +9,7 @@ import { ExamplePage } from "../src/examples/example-page";
 import { catalogue } from "../src/messages/catalogue";
 import { conflictWords } from "../src/messages/conflict-words";
 import { shareWords } from "../src/messages/share-words";
-import { words } from "../src/messages/words";
+import { fill, words } from "../src/messages/words";
 import { Me } from "../src/routes/me";
 import { navigation, onApiError, resetForTests, SIGN_IN_MARKER } from "../src/session/sign-in";
 import { ShellLayout } from "../src/shell/shell-layout";
@@ -52,6 +52,8 @@ beforeEach(() => {
   routes = {
     "GET /auth/me": () => json(200, ALICE),
     [`GET /api/v1/examples/${ID}`]: () => json(200, { id: ID, name: "Plan", version: 1, access: { change: true, share: true } }, { etag: '"1"' }),
+    "GET /api/v1/people": () => json(200, { items: [{ id: BOB, name: "Bob Test" }, { id: "carol", name: "Carol Test" }] }),
+    [`GET /api/v1/examples/${ID}/holders`]: () => json(200, { items: [{ user: ALICE.personId, relation: "owner" }, { user: BOB, relation: "viewer" }] }),
   };
   navigation.assign = vi.fn<(url: string) => void>();
   queryClient = createQueryClient({ retryDelay: () => 0, onError: onApiError });
@@ -80,13 +82,19 @@ function expectLineUnder(region: HTMLElement, text: string) {
   expect(line.previousElementSibling?.textContent).toBe(text);
 }
 
-/** Opens Share or Remove access on the example's page and sends Bob's id. */
-async function sendPerson(action: string): Promise<HTMLElement> {
+/** Opens the Share dialog on the example's page and shares with Bob, or removes him. */
+async function sendPerson(action: "share" | "unshare"): Promise<HTMLElement> {
   wrap(<ExamplePage id={ID} />);
-  fireEvent.click(await screen.findByRole("button", { name: action }));
+  fireEvent.click(await screen.findByRole("button", { name: shareWords["share.submit"] }));
   const dialog = screen.getByRole("dialog");
-  fireEvent.change(within(dialog).getByLabelText(shareWords["share.field"]), { target: { value: BOB } });
-  fireEvent.click(within(dialog).getByRole("button", { name: action }));
+  if (action === "share") {
+    fireEvent.change(within(dialog).getByLabelText(shareWords["share.search"]), { target: { value: "carol" } });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Carol/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: shareWords["share.submit"] }));
+  } else {
+    fireEvent.click(await within(dialog).findByRole("button", { name: fill(shareWords["holders.remove.label"], { person: "Bob Test" }) }));
+    fireEvent.click(within(dialog).getByRole("button", { name: shareWords["unshare.submit"] }));
+  }
   return dialog;
 }
 
@@ -128,28 +136,28 @@ test.each([
 
 test("jit 1.10 contact-access: a failed remove access shows the contact under the flow's own words, and a share out of time under its row", async () => {
   routes[`DELETE ${VIEWERS}/${BOB}`] = () => problem(503, "authz-unavailable", true);
-  const unshare = await sendPerson(shareWords["unshare.submit"]);
-  await within(unshare).findByText(shareWords["unshare.failed"]);
-  expectLineUnder(within(unshare).getByRole("alert"), shareWords["unshare.failed"]);
+  const unshare = await sendPerson("unshare");
+  await within(unshare).findByText(fill(shareWords["unshare.failed"], { person: "Bob Test" }));
+  expectLineUnder(within(unshare).getByRole("alert"), fill(shareWords["unshare.failed"], { person: "Bob Test" }));
   cleanup();
   queryClient.clear();
 
   routes[`POST ${VIEWERS}`] = () => problem(504, "deadline-exceeded");
-  const share = await sendPerson(shareWords["share.submit"]);
+  const share = await sendPerson("share");
   await within(share).findByText(catalogue["deadline-exceeded"]!.title);
   expectLineUnder(within(share).getByRole("alert"), catalogue["deadline-exceeded"]!.body);
 });
 
 test("jit 1.10 contact-not-offered: with a contact set, a refused share and a changed example still show no contact", async () => {
   routes[`POST ${VIEWERS}`] = () => problem(403, "forbidden");
-  const refused = await sendPerson(shareWords["share.submit"]);
+  const refused = await sendPerson("share");
   await within(refused).findByText(catalogue["forbidden"]!.title);
   expect(document.body.textContent).not.toContain("Need help?");
   cleanup();
   queryClient.clear();
 
   routes[`POST ${VIEWERS}`] = () => problem(412, "precondition-failed");
-  const changed = await sendPerson(shareWords["share.submit"]);
+  const changed = await sendPerson("share");
   await within(changed).findByText(conflictWords["conflict.heading"]);
   expect(document.body.textContent).not.toContain("Need help?");
 });

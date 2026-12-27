@@ -2,12 +2,13 @@ import { queryOptions, useMutation, useQuery, type QueryClient, type UseMutation
 import { useRef } from "react";
 import { api, call } from "./client";
 import { readEtag, type Etag, type WithEtag } from "./etag";
+import type { paths as PeoplePaths } from "./generated/people";
 import type { paths } from "./generated/sample";
 import { startAction, type Action } from "./idempotency";
 import { ApiError } from "./problem";
 import { isFinal } from "./retry";
 
-// Query and mutation hooks for sample's seven routes (AN-11: screens use only
+// Query and mutation hooks for sample's routes and the people service's list (AN-11: screens use only
 // these). The option factories are exported to src/api's tests; screens use the hooks.
 
 type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
@@ -17,6 +18,10 @@ export type ExampleSummary = Json<paths["/v1/examples"]["get"]["responses"][200]
 export type Example = Json<paths["/v1/examples/{id}"]["get"]["responses"][200]>;
 /** What a change answers: the example without the reader's `access` (B5 is on reads only). */
 export type ChangedExample = Json<paths["/v1/examples/{id}"]["patch"]["responses"][200]>;
+/** One entry of who has access. Someone can be in the list twice: an owner who shared with themselves. */
+export type Holder = Json<paths["/v1/examples/{id}/holders"]["get"]["responses"][200]>["items"][number];
+/** An active colleague; the name or the email can be missing. */
+export type Person = Json<PeoplePaths["/v1/people"]["get"]["responses"][200]>["items"][number];
 export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
 // A change carries the ETag of the read the person acted on (useExample's
 // `data.etag`), not whatever the cache holds when it is sent: a background
@@ -31,6 +36,8 @@ export const exampleKeys = {
   all: ["examples"] as const,
   list: () => ["examples", "list"] as const,
   detail: (id: string) => ["examples", "detail", id] as const,
+  // Not under "examples": every change waits for those reads, and must not wait for this one.
+  holders: (id: string) => ["example-holders", id] as const,
 };
 
 export const examplesQuery = () =>
@@ -54,6 +61,43 @@ export const exampleQuery = (id: string) =>
     retryOnMount: false,
   });
 
+/** Everything a paged list answered; `more` when it is longer than MAX_PAGES pages, so somebody is missing. */
+export type Whole<Item> = { items: Item[]; more: boolean };
+const PAGE_SIZE = 500;
+export const MAX_PAGES = 10;
+
+async function readAll<Item>(
+  read: (query: { pageSize: number; pageToken?: string }) => Promise<{ data: { items: Item[]; nextPageToken?: string } }>,
+): Promise<Whole<Item>> {
+  const items: Item[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data } = await read({ pageSize: PAGE_SIZE, ...(pageToken !== undefined && { pageToken }) });
+    items.push(...data.items);
+    pageToken = data.nextPageToken;
+    if (pageToken === undefined) return { items, more: false };
+  }
+  return { items, more: true };
+}
+
+/** Who has access to an example, by id only. A page that fails fails the whole read, so a short list never reads as complete. */
+export const holdersQuery = (id: string) =>
+  queryOptions<Whole<Holder>, ApiError>({
+    queryKey: exampleKeys.holders(id),
+    queryFn: ({ signal }) =>
+      readAll((query) => call(() => api.GET("/v1/examples/{id}/holders", { params: { path: { id }, query }, signal }), { signal })),
+  });
+
+/**
+ * The active people of the person's organisation. The service has no search, so that a typed name is never in a
+ * server's log; the Share dialog searches this list (plan 2.3).
+ */
+export const colleaguesQuery = () =>
+  queryOptions<Whole<Person>, ApiError>({
+    queryKey: ["people"],
+    queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people", { params: { query }, signal }), { signal })),
+  });
+
 type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
 
 /** After a 412 the cached detail is stale: refetch it for the conflict view. */
@@ -71,6 +115,11 @@ function afterChange(queryClient: QueryClient, id: string, result: WithEtag<Chan
   else queryClient.removeQueries({ queryKey: exampleKeys.detail(id) });
   // Every change moves the version, which the list shows too.
   return queryClient.invalidateQueries({ queryKey: exampleKeys.all });
+}
+
+/** Read who has access again after a share or a removal, whether it worked or not. Nothing waits for it. */
+function reloadHolders(queryClient: QueryClient, id: string) {
+  void queryClient.invalidateQueries({ queryKey: exampleKeys.holders(id) });
 }
 
 export const createExampleMutation = (queryClient: QueryClient): ChangeOptions<CreateExampleInput, WithEtag<ChangedExample>> => ({
@@ -132,8 +181,15 @@ export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<Sh
     );
     return { data, etag: readEtag(response) };
   },
-  onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
-  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+  onSuccess: (result, { input }) => {
+    reloadHolders(queryClient, input.id);
+    return afterChange(queryClient, input.id, result);
+  },
+  // The example first: if it is gone, the page leaves the dialog and the list isn't read.
+  onError: async (error, { input }) => {
+    await onConflict(queryClient, error, input.id);
+    reloadHolders(queryClient, input.id);
+  },
 });
 
 export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<UnshareExampleInput, WithEtag<ChangedExample>> => ({
@@ -149,8 +205,15 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
     );
     return { data, etag: readEtag(response) };
   },
-  onSuccess: (result, { input }) => afterChange(queryClient, input.id, result),
-  onError: (error, { input }) => onConflict(queryClient, error, input.id),
+  onSuccess: (result, { input }) => {
+    reloadHolders(queryClient, input.id);
+    return afterChange(queryClient, input.id, result);
+  },
+  // The example first: if it is gone, the page leaves the dialog and the list isn't read.
+  onError: async (error, { input }) => {
+    await onConflict(queryClient, error, input.id);
+    reloadHolders(queryClient, input.id);
+  },
 });
 
 /**
@@ -160,9 +223,14 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * conflict the person decides again, which is a new action). After any other
  * failure, `mutate` with the same input is that retry too, so pressing Save again on
  * an unchanged form cannot make a second change (AF-21, A3). `onSuccess` runs
- * after the cache is updated, while the screen is still mounted.
+ * after the cache is updated, and `onFailure` once the retries are spent, while
+ * the screen is still mounted. `input` is what the last action sent.
  */
-function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSuccess?: (result: Result, input: Input) => void) {
+function useAction<Input, Result>(
+  options: ChangeOptions<Input, Result>,
+  onSuccess?: (result: Result, input: Input) => void,
+  onFailure?: (error: ApiError<Input>, input: Input) => void,
+) {
   const running = useRef(false);
   // `running` is cleared on the mutation itself, not on this `mutate` call: a
   // reset() while it is pending (a dialog closed mid-save) drops the call's own
@@ -171,13 +239,17 @@ function useAction<Input, Result>(options: ChangeOptions<Input, Result>, onSucce
   const run = (action: Action<Input>) => {
     if (running.current) return;
     running.current = true;
-    mutation.mutate(action, { onSuccess: (result) => onSuccess?.(result, action.input) });
+    mutation.mutate(action, {
+      onSuccess: (result) => onSuccess?.(result, action.input),
+      onError: (error) => onFailure?.(error, action.input),
+    });
   };
   // A conflict or a bug is not retried: the person (or the app) decides again.
   const retriable = mutation.error && mutation.error.kind !== "conflict" && mutation.error.kind !== "bug";
   const failed = retriable ? mutation.variables : undefined;
   return {
     data: mutation.data,
+    input: mutation.variables?.input,
     error: mutation.error,
     status: mutation.status,
     isPending: mutation.isPending,
@@ -204,7 +276,14 @@ export const useCreateExample = (onSuccess?: (result: WithEtag<ChangedExample>) 
 export const useRenameExample = (onSuccess?: (result: WithEtag<ChangedExample>) => void) =>
   useAction(renameExampleMutation(useQueryClient()), onSuccess);
 export const useDeleteExample = (onSuccess?: () => void) => useAction(deleteExampleMutation(useQueryClient()), onSuccess);
-export const useShareExample = (onSuccess?: (result: WithEtag<ChangedExample>, input: ShareExampleInput) => void) =>
-  useAction(shareExampleMutation(useQueryClient()), onSuccess);
-export const useUnshareExample = (onSuccess?: (result: WithEtag<ChangedExample>, input: UnshareExampleInput) => void) =>
-  useAction(unshareExampleMutation(useQueryClient()), onSuccess);
+/** Who has access, read again every time the dialog that shows it opens. */
+export const useHolders = (id: string) => useQuery(holdersQuery(id));
+export const useColleagues = () => useQuery(colleaguesQuery());
+export const useShareExample = (
+  onSuccess?: (result: WithEtag<ChangedExample>, input: ShareExampleInput) => void,
+  onFailure?: (error: ApiError<ShareExampleInput>, input: ShareExampleInput) => void,
+) => useAction(shareExampleMutation(useQueryClient()), onSuccess, onFailure);
+export const useUnshareExample = (
+  onSuccess?: (result: WithEtag<ChangedExample>, input: UnshareExampleInput) => void,
+  onFailure?: (error: ApiError<UnshareExampleInput>, input: UnshareExampleInput) => void,
+) => useAction(unshareExampleMutation(useQueryClient()), onSuccess, onFailure);

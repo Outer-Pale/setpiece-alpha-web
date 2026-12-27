@@ -15,7 +15,7 @@ Route parameters are written in the spec's form, `/examples/:id`. TanStack Route
 | `/signed-out` | Signed out | no | anyone, signed in or not; the post-logout landing page | T2-04, T3-04 |
 | any other path | Page not found | yes | any signed-in person | T3-02 |
 
-Create, Rename, Delete, Share and Remove access are dialogs on the list or detail page. They have no route of their own.
+Create, Rename, Delete and Share are dialogs on the list or detail page. They have no route of their own.
 
 Signed-out visitors who open a shell route go to Keycloak and come back to the route they asked for (AF-01). `/signed-out` is the only app route that needs no session.
 
