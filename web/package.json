@@ -10,7 +10,7 @@
     "check": "tsc -p tsconfig.json && eslint .",
     "test": "vite build --logLevel warn && vitest run",
     "test:browser": "playwright test",
-    "gen": "openapi-typescript ../contracts/sample/openapi.yaml -o src/api/generated/sample.ts"
+    "gen": "openapi-typescript ../contracts/sample/openapi.yaml -o src/api/generated/sample.ts && openapi-typescript ../contracts/people/openapi.yaml -o src/api/generated/people.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "catalog:",

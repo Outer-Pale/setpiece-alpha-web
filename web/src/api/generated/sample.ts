@@ -36,6 +36,22 @@ export interface paths {
         patch: operations["patchV1ExamplesById"];
         trace?: never;
     };
+    "/v1/examples/{id}/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getV1ExamplesByIdHolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/examples/{id}/viewers": {
         parameters: {
             query?: never;
@@ -271,6 +287,46 @@ export interface operations {
                         id: string;
                         name: string;
                         version: number;
+                    };
+                };
+            };
+            /** @description Problem */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getV1ExamplesByIdHolders: {
+        parameters: {
+            query?: {
+                pageSize?: number;
+                pageToken?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            relation: "owner" | "viewer";
+                            user: string;
+                        }[];
+                        nextPageToken?: string;
                     };
                 };
             };

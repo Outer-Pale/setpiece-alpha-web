@@ -1,0 +1,120 @@
+components:
+  schemas:
+    Problem:
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        errors:
+          items:
+            properties:
+              detail:
+                type: string
+              pointer:
+                type: string
+            required:
+              - pointer
+              - detail
+            type: object
+          type: array
+        instance:
+          type: string
+        retryable:
+          type: boolean
+        status:
+          type: integer
+        title:
+          type: string
+        type:
+          format: uri
+          pattern: ^https:\/\/outer-pale\.github\.io\/set-piece-project\/problems\/
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - code
+        - retryable
+      type: object
+info:
+  title: people
+  version: 1.0.0
+openapi: 3.1.0
+paths:
+  /v1/people:
+    get:
+      operationId: getV1People
+      parameters:
+        - in: query
+          name: pageSize
+          required: false
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+        - in: query
+          name: pageToken
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      properties:
+                        email:
+                          type: string
+                        id:
+                          type: string
+                        name:
+                          type: string
+                      required:
+                        - id
+                      type: object
+                    type: array
+                  nextPageToken:
+                    type: string
+                required:
+                  - items
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+      x-chassis-list: true
+  /v1/people/{id}/active:
+    get:
+      operationId: getV1PeopleByIdActive
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  active:
+                    type: boolean
+                required:
+                  - active
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
