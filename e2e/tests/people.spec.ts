@@ -3,7 +3,7 @@ import type { paths } from "../../web/src/api/generated/people.ts";
 import { expect, test } from "../fixtures/test.ts";
 
 // Plan 2.10: the stack runs the people service, and the app's own session reaches it through the helper and Kong.
-// No screen reads it yet (the Share dialog is plan 2.11), so the page's own fetch asks, as web/src/api does.
+// The Share dialog's own tests are journey 3's; here the page's own fetch asks, as web/src/api does, for who is left out.
 
 type People = paths["/v1/people"]["get"]["responses"][200]["content"]["application/json"];
 

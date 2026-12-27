@@ -104,7 +104,7 @@ jobs:
         run: |
           mkdir -p e2e-logs
           docker ps -a --format '{{.Names}}\t{{.Status}}' > e2e-logs/containers.txt
-          for c in $(docker ps -a --format '{{.Names}}' | grep -E 'kong|keycloak|edge-auth|sample|session'); do
+          for c in $(docker ps -a --format '{{.Names}}' | grep -E 'kong|keycloak|edge-auth|sample|people|permissions|session'); do
             docker logs "$c" > "e2e-logs/$c.log" 2>&1 || true
           done
       # Traces hold the typed password and tokens, but every secret is made by this run's secrets-init and the

@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
-import type { paths } from "./generated/sample";
+import type { paths as PeoplePaths } from "./generated/people";
+import type { paths as SamplePaths } from "./generated/sample";
 import { toApiError, unreachable } from "./problem";
 
 // The only HTTP client (AN-05, AN-11). Calls go to the session helper on /api
@@ -7,7 +8,7 @@ import { toApiError, unreachable } from "./problem";
 // header (AF-24): the helper adds the token, Kong the identity.
 export const CSRF_HEADER = { "x-setpiece-csrf": "1" } as const;
 
-export const api = createClient<paths>({
+export const api = createClient<SamplePaths & Pick<PeoplePaths, "/v1/people">>({
   baseUrl: `${location.origin}/api`,
   headers: CSRF_HEADER,
   // Looked up per call, so tests can stub fetch.

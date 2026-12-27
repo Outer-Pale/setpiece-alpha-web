@@ -83,6 +83,7 @@ test("filter: All is chosen on arrival; Shared with me keeps only the rows the p
   expect(screen.getByRole("group", { name: words["examples.filter"] })).toBeTruthy();
   expect((screen.getByRole("radio", { name: words["examples.filter.all"] }) as HTMLInputElement).checked).toBe(true);
   expect(names()).toEqual(["Row 3", "Row 2", "Row 1"]);
+  expect(screen.getAllByText(words["access.owner"])).toHaveLength(1);
   choose("examples.filter.shared");
   expect(names()).toEqual(["Row 2", "Row 1"]);
   expect(screen.getAllByText(words["access.viewer"])).toHaveLength(2);

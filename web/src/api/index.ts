@@ -5,10 +5,12 @@ export { createQueryClient } from "./retry";
 export { signOutKey, useMe, useSignOut, type Me } from "./session";
 export {
   useAccountCheck,
+  useColleagues,
   useCreateExample,
   useDeleteExample,
   useExample,
   useExamples,
+  useHolders,
   useRenameExample,
   useShareExample,
   useUnshareExample,
@@ -17,7 +19,10 @@ export {
   type DeleteExampleInput,
   type Example,
   type ExampleSummary,
+  type Holder,
+  type Person,
   type RenameExampleInput,
   type ShareExampleInput,
   type UnshareExampleInput,
+  type Whole,
 } from "./hooks";

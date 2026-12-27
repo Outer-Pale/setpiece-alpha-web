@@ -52,7 +52,7 @@ export const words = {
   "me.name": "Name",
   "me.email": "Email",
   "me.person-id": "Person id",
-  "me.person-id.hint": "Colleagues paste this id to share an example with you.",
+  "me.person-id.hint": "Colleagues see this id when your name can't be loaded.",
   "action.copy": "Copy",
   "me.copied": "Copied",
   "me.copy-failed": "Couldn't copy. Select the id and copy it yourself.",

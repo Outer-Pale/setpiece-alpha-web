@@ -7,12 +7,12 @@ import { createQueryClient } from "../src/api/retry";
 import { ExamplePage } from "../src/examples/example-page";
 import { catalogue } from "../src/messages/catalogue";
 import { conflictWords as cw } from "../src/messages/conflict-words";
-import { shareWords } from "../src/messages/share-words";
 import { fill, words } from "../src/messages/words";
 
 // The edit-conflict flow (design/flow-conflict.md, OP-440), branch by branch,
 // through the real API layer with a fake fetch, so the If-Match and keys
-// checked are the ones really sent.
+// checked are the ones really sent. C4 to C7 for share and remove access are in
+// share-conflict.test.tsx.
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
@@ -128,6 +128,19 @@ test("C2: a stale Apply shows the panel again with the newer name and version", 
   expect(new Set(keys("PATCH")).size).toBe(3);
 });
 
+test.each(["rename", "delete"] as const)("%s: when the read after the 412 fails, the old name and version are never called today's", async (which) => {
+  await openDetail();
+  press(words[`action.${which}`]);
+  if (which === "rename") fireEvent.change(field(words["field.name"]), { target: { value: "b" } });
+  answers.push(problem(412, "precondition-failed"), new Response("", { status: 503 }));
+  confirmDelete(words[which === "rename" ? "action.save" : "action.delete"]);
+  await screen.findByRole("button", { name: words["action.retry"] });
+  expect(screen.queryByText(fill(cw[`conflict.body.${which}`], { name: "a", version: 1 }))).toBeNull();
+  answers.push(example("c", 2));
+  press(words["action.retry"]);
+  await waitFor(() => expect(screen.getByText(fill(words["example.version"], { version: 2 }))).toBeTruthy());
+});
+
 async function staleDelete() {
   await openDetail();
   press(words["action.delete"]);
@@ -201,61 +214,6 @@ test("C8: a 428 is the app's bug: the catalogue row, never the conflict panel, n
   expect(screen.queryByRole("heading", { name: cw["conflict.heading"] })).toBeNull();
   expect(screen.queryByRole("button", { name: words["action.retry"] })).toBeNull();
   expect(field(words["field.name"]).value).toBe("b");
-});
-
-const BOB = "1b4e28ba-2fa1-11d2-883f-0016d3cca427";
-const inDialog = (name: string) => fireEvent.click(screen.getAllByRole("button", { name }).at(-1)!);
-
-/** Opens Share or Remove access, types Bob's id and sends it against version 1, while the example is now "c" at version 2. */
-async function stalePerson(open: string, submit: string) {
-  await openDetail();
-  press(open);
-  fireEvent.change(field(shareWords["share.field"]), { target: { value: BOB } });
-  answers.push(problem(412, "precondition-failed"), example("c", 2));
-  inDialog(submit);
-  await screen.findByRole("dialog", { name: cw["conflict.heading"] });
-}
-
-test.each([
-  ["C4 share", shareWords["share.submit"], cw["conflict.body.share"], cw["conflict.shareAnyway"], "POST"],
-  ["C5 remove access", shareWords["unshare.submit"], cw["conflict.body.unshare"], cw["conflict.removeAnyway"], "DELETE"],
-])("%s: a 412 asks again with the id kept; the anyway button uses the refetched ETag and a new key", async (_, submit, body, anyway, method) => {
-  await stalePerson(submit, submit);
-  expect(screen.getByText(fill(body, { id: BOB }))).toBeTruthy();
-  expect(field(shareWords["share.field"]).value).toBe(BOB);
-  expect(screen.queryByText(catalogue["precondition-failed"]!.body)).toBeNull();
-  answers.push(example("c", 3), example("c", 3));
-  inDialog(anyway);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(ifMatch(method)).toEqual(['"1"', '"2"']);
-  expect(new Set(keys(method)).size).toBe(2);
-});
-
-test("C4: Cancel closes the dialog and sends nothing", async () => {
-  await stalePerson(shareWords["share.submit"], shareWords["share.submit"]);
-  press(cw["conflict.cancel"]);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(requests.map((r) => r.method)).toEqual(["GET", "POST", "GET"]);
-});
-
-test("C6: the read after a share's 412 finds no example: Deleted", async () => {
-  await openDetail();
-  press(shareWords["share.submit"]);
-  fireEvent.change(field(shareWords["share.field"]), { target: { value: BOB } });
-  answers.push(problem(412, "precondition-failed"), problem(404, "not-found"));
-  inDialog(shareWords["share.submit"]);
-  await screen.findByRole("heading", { level: 1, name: cw["deleted.heading"] });
-  expect(screen.queryByLabelText(cw["deleted.yourText"])).toBeNull();
-});
-
-test("C7: a remove access that finds no example ends in Deleted with no extra read", async () => {
-  await openDetail();
-  press(shareWords["unshare.submit"]);
-  fireEvent.change(field(shareWords["share.field"]), { target: { value: BOB } });
-  answers.push(problem(404, "not-found"));
-  inDialog(shareWords["unshare.submit"]);
-  await screen.findByRole("heading", { level: 1, name: cw["deleted.heading"] });
-  expect(requests.map((r) => r.method)).toEqual(["GET", "DELETE"]);
 });
 
 test("C6: a 404 on the detail read while a rename is under way is Deleted, whichever reaches the page first", async () => {

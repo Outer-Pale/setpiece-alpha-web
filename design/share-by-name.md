@@ -1,28 +1,30 @@
 # Share by name
 
-The words and states of the rebuilt Share dialog (People and access plan, 2.9). The "Shared with me" filter on the list is in `design/screens.md`, Examples list. Behaviour and words only, no looks. **Proposed: Harry has not approved these words yet.** Change them here first.
+The words and states of the Share dialog (People and access plan, 2.9; built by 2.11). The "Shared with me" filter on the list is in `design/screens.md`, Examples list. Behaviour and words only, no looks. **Proposed: Harry has not approved these words yet.** Change them here first: `web/test/messages.test.ts` makes the app follow the Words table. `design/flow-share.md` has the server facts and what the colleague sees.
 
-**Not in the app yet.** Until plan 2.11 merges, the app follows `design/flow-share.md`. "When 2.11 merges", at the end, says what it moves.
-
-## What changes
+## What it does
 
 - The owner searches for a colleague by name. Nobody copies or pastes a person id.
-- One dialog, opened with `share.submit` on the example's page, does both jobs: search and share on top, the list of who has access underneath. The separate Remove access button and its dialog go.
+- One dialog, opened with `share.submit` on the example's page, does both jobs: search and share on top, the list of who has access underneath.
 - The dialog stays open after a share or a removal, so the owner sees the result in the list. `share.close` closes it.
-- Only the owner sees the list; the server will refuse anyone else (plan 2.7; Harry, 25 Dec 2026). A viewer has no Share button, so no viewer meets the dialog.
+- Only the owner sees the list; the server refuses anyone else (plan 2.7; Harry, 25 Dec 2026). A viewer has no Share button, so no viewer meets the dialog.
 - A list that failed to load always says so. It never looks empty, because an empty list reads as "nobody has access".
 
 ## Rules for every state
 
-- **`{person}`** is the person's name; with no name, their email; with neither, or when names can't be loaded, their person id. When two people shown have the same name, it is the name with the email in brackets, or with the id when there is no email.
-- **Under a name**, in results and in the list, the email shows, so two people with one name can be told apart. With no email, the id shows only when someone else shown has the same name.
+- **`{person}`** is the person's name; with no name, their email; with neither, or when names can't be loaded, their person id. When two colleagues have the same name, shown or not, it is the name with the email in brackets, or with the id when there is no email.
+- **Under a name**, in results and in the list, the email shows, so two people with one name can be told apart. With no email, the id shows only when a colleague has the same name.
 - **Codes.** A failure not named below shows its row in `design/message-catalogue.md`, inside the dialog. `unauthenticated`, `no-organization` and no permission to read the example keep the behaviour they have everywhere else.
 - **Under every failure**: the details line and the contact line, by the catalogue's rules. `share.retry` for a share or a removal shows only when the answer allows a retry. For the two reads, the names and the list, it always shows, because reading again is always safe.
+- **Load the list on every opening.** The list from the opening before never shows.
+- **Closing while a change is in flight** doesn't stop it. If the dialog is opened again before the answer, it shows as busy, then the result shows. If the answer comes while the dialog is closed, no message shows later: the list does.
 - **Reload the list** after every share and every removal, whether it worked, failed or timed out. While it reloads, the old rows stay. If the reload fails, "List failed" replaces them, because the old rows may now be wrong. The message about the share or removal stays.
-- **A failed or timed-out removal keeps its row,** even when the reloaded list no longer has the person, and even after the dialog is closed and opened again on the same page. Permissions records the removal before it applies it, so a person can leave the list and still be able to open the example until the removal is sent again. The row goes once a removal answers 200, or a share with them does and the list shows them again. While it is kept, `holders.none` never shows. If the list fails (L4), it is hidden with the other rows and comes back when the list loads. Leaving or reloading the page loses it, which words can't fix.
+- **A failed or timed-out removal keeps its row,** even when the reloaded list no longer has the person, and even after the dialog is closed and opened again on the same page. The answer doesn't say whether the removal happened, so the app never drops the person quietly: sending it again settles it. The row goes once a removal answers 200, or a share with them does and the list shows them again. While it is kept, `holders.none` never shows. If the list fails (L4), it is hidden with the other rows and comes back when the list loads. A 412 doesn't keep the row: the list decides. Leaving or reloading the page loses it, which words can't fix.
 - **One change at a time.** While a share or a removal is in flight, neither `share.submit` nor any `holders.remove` or `unshare.submit` can fire. Each change moves the version, so the next one is sent with the version the last answer gave. Otherwise the owner's own click would come back as "This example changed".
 - **One result message at a time.** Starting a share or a removal clears the message of the one before. `share.done.later` also goes as soon as a loaded list has the person.
-- **Keys.** Sending the same share or removal again after a failure or a timeout, by `share.retry` or by its own button, uses the same key and the same `If-Match`. A 409 `idempotency-in-progress` stays busy: the app waits and sends again.
+- **Keys.** Sending the same share or removal again after a failure or a timeout, by `share.retry` or by its own button, uses the same key and the same `If-Match`. Closing the dialog ends that: what is sent after opening it again is a new change, with a new key and the version on the page. A 409 `idempotency-in-progress` stays busy: the app waits and sends again.
+- **Finding people.** The app reads every colleague's name once the dialog opens and searches them itself, so what is typed never leaves the browser. Capitals and accents don't matter. A person matches when every word typed is in their name, or when their email starts with what was typed.
+- **Keyboard.** Everything works by keyboard alone. The dialog opens on the field; choosing a person goes back to it; `holders.remove` goes to `unshare.keep`, which goes back to `holders.remove`; a removal that ends goes to `holders.heading`.
 - **Announcements.** The number of results, every success and every failure is announced to a screen reader when it appears.
 
 ## Search and share
@@ -30,18 +32,18 @@ The words and states of the rebuilt Share dialog (People and access plan, 2.9). 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
 | N1 | Start | The dialog opens | `share.heading`, the field `share.search`, its hint `share.search.hint` | Type; `share.close` |
-| N2 | Looking | Names are being fetched | `share.search.loading` | Keep typing |
+| N2 | Looking | Something is typed and names are being fetched | `share.search.loading` | Keep typing |
 | N3 | Results | One or more active colleagues match | One row per person, and `share.results.one` or `share.results.many` for a screen reader | Choose a person |
-| N4 | Too many | The service says there are more matches than it returned | As N3, with `share.results.more` under the rows | Type more, or choose |
-| N5 | Nobody | The service answered and nobody matches | `share.none.title`, `share.none.body` | Change the name |
+| N4 | Too many | More than 6 people match, or nobody matches but the names came back cut short, so N5 would be a guess | The first 6 rows, as N3, with `share.results.more` under them. With no match, only `share.results.more` | Type more, or choose |
+| N5 | Nobody | All the names answered and nobody matches | `share.none.title`, `share.none.body` | Change the name |
 | N6 | Already has access | A result is in the loaded list of who has access, or is the signed-in owner, whom the app knows even with no list. A person whose row is only kept after a failed removal doesn't count, and can be chosen | The row says `share.results.has-access`, or `share.results.you` for the owner, and can't be chosen | Choose someone else |
-| N7 | Names can't be loaded | Any failure to fetch names, on opening or while typing: the people service or Keycloak is down, a timeout, no connection | `share.names-failed.title`, `share.names-failed.body` in place of the results. Never N5: nobody was looked for. The list goes to L5 | `share.retry` fetches names again, for the search and the list together |
+| N7 | Names can't be loaded | Any failure to fetch names: the people service or Keycloak is down, a timeout, no connection | `share.names-failed.title`, `share.names-failed.body` in place of the results. Never N5: nobody was looked for. The list goes to L5 | `share.retry` fetches names again, for the search and the list together |
 | N8 | Chosen | A person was chosen | `{person}` in the field. Changing the text clears the choice | `share.submit` |
 | N9 | Nobody chosen | `share.submit` with no person chosen. Nothing is sent | `share.choose` under the field | Choose a person |
 | N10 | Sharing | The share is in flight | `share.busy` on the button, which can't fire again | Wait |
 | N11 | Shared | 200 | `share.done`. The field empties, the list reloads and the page shows the new version | Search again; `share.close` |
-| N12 | Shared, not listed yet | As N11, but the reloaded list is complete and doesn't have the person: the direct grant failed and the outbox brings it later (`design/flow-share.md`, "What the server does") | `share.done`, then `share.done.later`. When the list is cut short (L7) or failed (L4), only `share.done`: the person may be on it | Close; open Share again later |
-| N13 | Not an active colleague | The service refuses the person (plan 2.8): turned off after the search, or never in the organisation. Any refusal that points at `/user`, or 2.8's own code | `share.refused.title`, `share.refused.body`. The choice is cleared | Choose someone else |
+| N12 | Shared, not listed yet | As N11, but the reloaded list is complete and doesn't have the person: the direct grant failed and the outbox brings it later (`design/flow-share.md`, "What the server does") | `share.done`, then `share.done.later`. When the list is cut short (L7) or failed (L4), or shows their kept row, only `share.done`: the person may be on it | Close; open Share again later |
+| N13 | Not an active colleague | The service refuses the person (plan 2.8): turned off after the search, or never in the organisation. A 400 that points at `/user` | `share.refused.title`, `share.refused.body`. The choice is cleared | Choose someone else |
 | N14 | Failed | The share or its checks could not be made: `unavailable` when the people service is down, `authz-unavailable`, `status:429`, no connection | The catalogue row. The choice stays | `share.retry` |
 | N15 | Timed out | `deadline-exceeded` | The catalogue row. It says to check first; the reloaded list is the check | `share.submit` again when the list doesn't have them; there is no `share.retry` |
 | N16 | Example changed | 412 | `conflict.heading`, `conflict.body.share`, with `{person}` for `{id}`. The choice stays | `conflict.shareAnyway`; `conflict.cancel`, which sends nothing, closes the panel and leaves the dialog open |
@@ -119,13 +121,3 @@ Removing asks first (L8) because it takes effect at once, and because sharing ag
 | `viewer.label` | Viewer | same |
 
 `access.owner` is in `design/screens.md`; the `conflict.*` and `deleted.*` words are in `design/flow-conflict.md`. `{query}` is what the person typed, trimmed.
-
-## When 2.11 merges
-
-Plan 2.11, in the same PR as the dialog:
-
-- Copies the Words table above into `web/src/messages/share-words.ts` and points the share test in `web/test/messages.test.ts` at this file.
-- Cuts `design/flow-share.md` down to what stays true: the server facts, steps 4 and 6 (what the colleague sees) and branches V1 to V3. Its other steps, branches S1 to S10 and U1 to U7, and its Words table go; the tables above cover them. In the server facts, the lines on raw ids, the pattern check, "no list of who an example is shared with" and the words of `unshare.failed` change to match plans 2.3, 2.7 and 2.8. These words go for good: `share.field`, `share.hint.copy`, `share.hint.check`, `share.invalid`, `share.cancel`, `unshare.heading`, `unshare.body`, `unshare.retry`.
-- Updates `design/flow-conflict.md`: C4 and C5 (`conflict.cancel` leaves the dialog open, there is no person id field, and there is one dialog), the note on `{id}`, and its references to `flow-share.md` S7 to S9, which move here.
-- Updates `design/screens.md`: the intro's note on where share words live, the Example detail section (no Remove access button, and the viewers list is now built, in the dialog), its Remove access dialog row, the Share section, and `me.person-id.hint`, which tells colleagues to paste the id. Its new words: "Colleagues see this id when your name can't be loaded."
-- Updates `design/site-map.md`, where Remove access is listed as a dialog, and "Flow words win" in `design/message-catalogue.md`, which must name this file. Its Retry rule must say that the dialog's two reads always offer Retry.

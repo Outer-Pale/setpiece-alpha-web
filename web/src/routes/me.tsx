@@ -6,7 +6,7 @@ import { useSignOutAndLeave } from "@/session/sign-out";
 import { PageHeading } from "@/shell/page-heading";
 
 // Profile (design/screens.md, AF-06): name and email when the helper has them,
-// the person id exactly as given (sample's share route wants it as is), a copy
+// the person id exactly as given (what colleagues see when names can't load), a copy
 // button for it, and Sign out. Inside the shell, so /auth/me has answered.
 export function Me() {
   const me = useMe().data;

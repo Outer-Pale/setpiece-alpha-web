@@ -37,8 +37,8 @@ test("conflict-words.ts equals the Words table in design/flow-conflict.md", () =
   expect(conflictWords).toEqual(Object.fromEntries(rows));
 });
 
-test("share-words.ts equals the Words table in design/flow-share.md", () => {
-  const rows = table("flow-share.md", "Words").filter(([key]) => key !== "Key");
+test("share-words.ts equals the Words table in design/share-by-name.md", () => {
+  const rows = table("share-by-name.md", "Words").filter(([key]) => key !== "Key");
   expect(rows.length).toBeGreaterThan(10);
   expect(shareWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
 });
