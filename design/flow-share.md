@@ -2,7 +2,7 @@
 
 What the server does when an owner shares an example or takes access away, and what the colleague sees before and after (OP-424, design plan step 2, AF-15, A4, A5, journey 3). What the owner sees, with every word, is in `design/share-by-name.md`.
 
-How to read it: as in `design/flow-conflict.md`. Status and Code are what the server answers to trigger a branch; Source is pinned to `set-piece-project@cefd8de` (`contracts/SOURCE`) and to the `chassis-*@0.12.1` packages that commit uses. A branch that names a Problem code uses that code's row in `design/message-catalogue.md` (T4-03). The bullets that name a plan describe the platform since that plan merged.
+How to read it: as in `design/flow-conflict.md`. Status and Code are what the server answers to trigger a branch; Source and the line numbers are those of `set-piece-project@cefd8de` and the `chassis-*@0.12.1` packages that commit uses, from before the app's present pin (`contracts/SOURCE`). A branch that names a Problem code uses that code's row in `design/message-catalogue.md` (T4-03). The bullets that name a plan describe the platform since that plan merged.
 
 ## What the server does
 

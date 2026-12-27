@@ -52,11 +52,9 @@ export function ExamplePage({ id }: { id: string }) {
       </div>
     );
   }
-  if (example.isError) {
-    const error = example.error;
-    if (error.status !== undefined && NOT_AVAILABLE.has(error.status)) return <NotAvailable />;
-    return <ProblemState error={error} onRetry={() => void example.refetch()} />;
-  }
+  if (example.error?.status !== undefined && NOT_AVAILABLE.has(example.error.status)) return <NotAvailable />;
+  // A read again that fails keeps what the page has: an open dialog must not lose what it says about a change.
+  if (!example.data) return <ProblemState error={example.error} onRetry={() => void example.refetch()} />;
   const { data, etag } = example.data;
   const { name, version, access } = data;
   return (

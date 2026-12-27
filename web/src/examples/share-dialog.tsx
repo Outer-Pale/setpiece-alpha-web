@@ -192,9 +192,10 @@ function ShareBody({
   const busy = share.isPending || removal.isPending;
 
   const [unchosen, setUnchosen] = useState(false);
-  /** Whose removal is being asked about (L8), and who gets the focus back after "Keep access". */
+  /** Whose removal is being asked about (L8). */
   const [asking, setAsking] = useState<string | null>(null);
-  const [keptAccess, setKeptAccess] = useState<string | null>(null);
+  /** Whose Remove button takes the focus after "Keep access", once. */
+  const refocus = useRef<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const ids = useId();
@@ -231,7 +232,7 @@ function ShareBody({
   const later = shared !== undefined && holders && !holders.more && !list.isFetching && !listed.has(shared) && !(shared in kept);
 
   const owners = new Set(holders?.items.filter((holder) => holder.relation === "owner").map((holder) => holder.user));
-  const others = [...new Set([...listed, ...Object.keys(kept)])].filter((user) => !owners.has(user)).sort((a, b) => label(a).localeCompare(label(b)));
+  const others = [...new Set([...listed, ...Object.keys(kept), ...(removing !== undefined ? [removing] : [])])].filter((user) => !owners.has(user)).sort((a, b) => label(a).localeCompare(label(b)));
   const idsShown = namesAre === "failed" || (colleagues?.more && [...owners, ...others].some((user) => !colleagues.byId.has(user)));
 
   return (
@@ -464,7 +465,7 @@ function ShareBody({
                         onRemove(user);
                       }}
                       onKeep={() => {
-                        setKeptAccess(user);
+                        refocus.current = user;
                         setAsking(null);
                       }}
                     />
@@ -475,7 +476,11 @@ function ShareBody({
                         type="button"
                         size="sm"
                         variant="outline"
-                        autoFocus={keptAccess === user}
+                        ref={(button: HTMLButtonElement | null) => {
+                          if (!button || refocus.current !== user) return;
+                          refocus.current = null;
+                          button.focus();
+                        }}
                         aria-label={fill(shareWords["holders.remove.label"], { person: label(user) })}
                         {...off(busy)}
                         onClick={() => {

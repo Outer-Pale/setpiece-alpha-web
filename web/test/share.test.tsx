@@ -378,7 +378,7 @@ test("L11: a failed removal claims nothing, keeps the row even when the list has
   viewer(BOB);
   await openDialog(app.queryClient);
   app.once("unshare", ...always(unavailable));
-  app.state.holders.pop(); // Permissions recorded the removal but didn't apply it.
+  app.state.holders.pop(); // The answer was lost, so nothing says whether he still has access.
   await remove(bob);
   expect(await find(unfinished(bob))).toBeTruthy();
   expect(text(catalogue["authz-unavailable"]!.title)).toBeNull();
@@ -470,6 +470,34 @@ test("closed while removing, and the removal fails: the row is still kept", asyn
   release(problem(504, "deadline-exceeded"));
   await waitFor(() => expect(app.queryClient.isMutating()).toBe(0));
   openShare();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+});
+
+test("opened again, the list is loading until it answers: the last opening's list never shows", async () => {
+  await openDialog(app.queryClient);
+  expect(text(shareWords["holders.none"])).toBeTruthy();
+  pressInDialog(shareWords["share.close"]);
+  viewer(BOB); // Shared from another tab.
+  const release = app.hold("holders");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  openShare();
+  await waitFor(() => expect(app.sent("holders")).toHaveLength(2));
+  expect(text(shareWords["holders.loading"])).toBeTruthy();
+  expect(text(shareWords["holders.none"])).toBeNull();
+  release(json(200, { items: app.state.holders }));
+  await waitFor(() => expect(rows()).toHaveLength(2));
+});
+
+test("the example's own read failing while a removal is in flight keeps the dialog, its message and the kept row", async () => {
+  viewer(BOB);
+  await openDialog(app.queryClient);
+  const release = app.hold("unshare");
+  await remove(bob);
+  app.once("example", ...always(unavailable));
+  await app.queryClient.refetchQueries({ queryKey: ["examples", "detail", ID] });
+  app.state.holders.pop();
+  release(problem(504, "deadline-exceeded"));
+  expect(await find(unfinished(bob))).toBeTruthy();
   await waitFor(() => expect(rows()).toHaveLength(2));
 });
 

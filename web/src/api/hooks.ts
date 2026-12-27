@@ -84,6 +84,8 @@ async function readAll<Item>(
 export const holdersQuery = (id: string) =>
   queryOptions<Whole<Holder>, ApiError>({
     queryKey: exampleKeys.holders(id),
+    // Dropped when the dialog closes: opening it again must not show the last opening's list as today's.
+    gcTime: 0,
     queryFn: ({ signal }) =>
       readAll((query) => call(() => api.GET("/v1/examples/{id}/holders", { params: { path: { id }, query }, signal }), { signal })),
   });
@@ -185,7 +187,7 @@ export const shareExampleMutation = (queryClient: QueryClient): ChangeOptions<Sh
     reloadHolders(queryClient, input.id);
     return afterChange(queryClient, input.id, result);
   },
-  // The example first: if it is gone, the page leaves the dialog and the list isn't read.
+  // The example first: if a 412's read finds it gone, the page has left the dialog and the list isn't read.
   onError: async (error, { input }) => {
     await onConflict(queryClient, error, input.id);
     reloadHolders(queryClient, input.id);
@@ -209,7 +211,7 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
     reloadHolders(queryClient, input.id);
     return afterChange(queryClient, input.id, result);
   },
-  // The example first: if it is gone, the page leaves the dialog and the list isn't read.
+  // The example first: if a 412's read finds it gone, the page has left the dialog and the list isn't read.
   onError: async (error, { input }) => {
     await onConflict(queryClient, error, input.id);
     reloadHolders(queryClient, input.id);
