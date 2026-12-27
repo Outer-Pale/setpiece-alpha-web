@@ -128,6 +128,19 @@ test("C2: a stale Apply shows the panel again with the newer name and version", 
   expect(new Set(keys("PATCH")).size).toBe(3);
 });
 
+test.each(["rename", "delete"] as const)("%s: when the read after the 412 fails, the old name and version are never called today's", async (which) => {
+  await openDetail();
+  press(words[`action.${which}`]);
+  if (which === "rename") fireEvent.change(field(words["field.name"]), { target: { value: "b" } });
+  answers.push(problem(412, "precondition-failed"), new Response("", { status: 503 }));
+  confirmDelete(words[which === "rename" ? "action.save" : "action.delete"]);
+  await screen.findByRole("button", { name: words["action.retry"] });
+  expect(screen.queryByText(fill(cw[`conflict.body.${which}`], { name: "a", version: 1 }))).toBeNull();
+  answers.push(example("c", 2));
+  press(words["action.retry"]);
+  await waitFor(() => expect(screen.getByText(fill(words["example.version"], { version: 2 }))).toBeTruthy());
+});
+
 async function staleDelete() {
   await openDetail();
   press(words["action.delete"]);

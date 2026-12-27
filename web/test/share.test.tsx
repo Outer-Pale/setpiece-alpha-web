@@ -501,6 +501,28 @@ test("the example's own read failing while a removal is in flight keeps the dial
   await waitFor(() => expect(rows()).toHaveLength(2));
 });
 
+test("a question left open, or a removal in flight, doesn't take the focus from the search field when the list shows again", async () => {
+  viewer(BOB);
+  app.once("people", ...always(() => problem(503, "unavailable", true)));
+  await openDialog(app.queryClient);
+  pressInDialog(removeButton(BOB));
+  expect(document.activeElement).toBe(inDialog(shareWords["unshare.keep"]));
+  pressInDialog(shareWords["share.retry"]);
+  expect(document.activeElement).toBe(search());
+  await find(fill(shareWords["unshare.ask"], { person: bob }));
+  expect(document.activeElement).toBe(search());
+
+  const release = app.hold("unshare");
+  pressInDialog(shareWords["unshare.submit"]);
+  await waitFor(() => expect(app.sent("unshare")).toHaveLength(1));
+  pressInDialog(shareWords["share.close"]);
+  openShare();
+  await within(dialog()).findByRole("button", { name: shareWords["unshare.busy"] });
+  expect(document.activeElement).toBe(search());
+  release(problem(504, "deadline-exceeded"));
+  await find(unfinished(bob));
+});
+
 // OP-444: a live region added together with its text is often not read out, so each one is in the page first.
 test("results and successes appear in live regions that were there before them", async () => {
   viewer(CAROL);

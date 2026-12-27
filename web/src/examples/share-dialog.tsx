@@ -194,8 +194,13 @@ function ShareBody({
   const [unchosen, setUnchosen] = useState(false);
   /** Whose removal is being asked about (L8). */
   const [asking, setAsking] = useState<string | null>(null);
-  /** Whose Remove button takes the focus after "Keep access", once. */
-  const refocus = useRef<string | null>(null);
+  /** Whose question (L8), or whose Remove button after "Keep access", takes the focus: once, not each time the list shows. */
+  const focusNext = useRef<string | null>(null);
+  const takeFocus = (button: HTMLButtonElement | null, user: string) => {
+    if (!button || focusNext.current !== user) return;
+    focusNext.current = null;
+    button.focus();
+  };
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const ids = useId();
@@ -457,6 +462,7 @@ function ShareBody({
                   />
                   {(removing ?? asking) === user ? (
                     <Ask
+                      keepRef={(button) => takeFocus(button, user)}
                       text={fill(shareWords["unshare.ask"], { person: label(user) })}
                       busy={removing === user}
                       disabled={busy}
@@ -465,7 +471,7 @@ function ShareBody({
                         onRemove(user);
                       }}
                       onKeep={() => {
-                        refocus.current = user;
+                        focusNext.current = user;
                         setAsking(null);
                       }}
                     />
@@ -476,15 +482,13 @@ function ShareBody({
                         type="button"
                         size="sm"
                         variant="outline"
-                        ref={(button: HTMLButtonElement | null) => {
-                          if (!button || refocus.current !== user) return;
-                          refocus.current = null;
-                          button.focus();
-                        }}
+                        ref={(button: HTMLButtonElement | null) => takeFocus(button, user)}
                         aria-label={fill(shareWords["holders.remove.label"], { person: label(user) })}
                         {...off(busy)}
                         onClick={() => {
-                          if (!busy) setAsking(user);
+                          if (busy) return;
+                          focusNext.current = user;
+                          setAsking(user);
                         }}
                       >
                         {shareWords["holders.remove"]}
@@ -512,8 +516,22 @@ function Name({ label, under }: { label: string; under?: string | undefined }) {
   );
 }
 
-/** L8 and L9, in the person's row. The focus starts on the choice that changes nothing. */
-function Ask({ text, busy, disabled, onRemove, onKeep }: { text: string; busy: boolean; disabled: boolean; onRemove: () => void; onKeep: () => void }) {
+/** L8 and L9, in the person's row. Pressing Remove puts the focus on the choice that changes nothing. */
+function Ask({
+  keepRef,
+  text,
+  busy,
+  disabled,
+  onRemove,
+  onKeep,
+}: {
+  keepRef: (button: HTMLButtonElement | null) => void;
+  text: string;
+  busy: boolean;
+  disabled: boolean;
+  onRemove: () => void;
+  onKeep: () => void;
+}) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="flex w-full flex-col gap-2 rounded-md bg-muted p-3">
@@ -521,7 +539,7 @@ function Ask({ text, busy, disabled, onRemove, onKeep }: { text: string; busy: b
         {text}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" autoFocus {...off(disabled)} onClick={() => !disabled && onKeep()}>
+        <Button type="button" size="sm" variant="outline" ref={keepRef} {...off(disabled)} onClick={() => !disabled && onKeep()}>
           {shareWords["unshare.keep"]}
         </Button>
         <Button type="button" size="sm" variant="destructive" aria-busy={busy || undefined} {...off(disabled)} onClick={() => !disabled && onRemove()}>

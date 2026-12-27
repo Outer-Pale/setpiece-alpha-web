@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { catalogue } from "@/messages/catalogue";
 import { fill, words } from "@/messages/words";
 import { accessWord } from "./access";
-import { DeletedState, type ChangeTracker } from "./conflict";
+import { DeletedState, inConflict, type ChangeTracker } from "./conflict";
 import { DeleteDialog } from "./delete";
 import { ProblemState } from "./problem-state";
 import { RenameDialog } from "./rename";
@@ -26,12 +26,21 @@ export function ExamplePage({ id }: { id: string }) {
   // available". `yourText` is a rename's typed name, to copy.
   const [change, setChange] = useState<{ yourText?: string | undefined } | null>(null);
   const [gone, setGone] = useState(false);
+  // A change answered 412, so what the page holds is known to be old until a read works.
+  const [stale, setStale] = useState(false);
   const tracker = useMemo<ChangeTracker>(
     () => ({
-      sent: (yourText) => setChange({ yourText }),
-      closed: () => setChange(null),
+      sent: (yourText) => {
+        setChange({ yourText });
+        setStale(false);
+      },
+      closed: () => {
+        setChange(null);
+        setStale(false);
+      },
       failed: (error) => {
         if (error.status === 404) setGone(true);
+        if (inConflict(error)) setStale(true);
       },
     }),
     [],
@@ -53,8 +62,9 @@ export function ExamplePage({ id }: { id: string }) {
     );
   }
   if (example.error?.status !== undefined && NOT_AVAILABLE.has(example.error.status)) return <NotAvailable />;
-  // A read again that fails keeps what the page has: an open dialog must not lose what it says about a change.
-  if (!example.data) return <ProblemState error={example.error} onRetry={() => void example.refetch()} />;
+  // A read again that fails keeps what the page has: an open dialog must not lose what it says about a change. After
+  // a 412 it doesn't, or the conflict panel would name the old name and version as today's.
+  if (!example.data || (stale && example.isError)) return <ProblemState error={example.error} onRetry={() => void example.refetch()} />;
   const { data, etag } = example.data;
   const { name, version, access } = data;
   return (
