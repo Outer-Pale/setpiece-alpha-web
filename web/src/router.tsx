@@ -5,6 +5,7 @@ import { Examples } from "./routes/examples";
 import { Home } from "./routes/home";
 import { Me } from "./routes/me";
 import { NotFound } from "./routes/not-found";
+import { Person } from "./routes/person";
 import { SignedOut } from "./routes/signed-out";
 import { ShellLayout } from "./shell/shell-layout";
 import { AppError } from "./system/app-error";
@@ -29,6 +30,7 @@ const routeTree = root.addChildren([
       },
     }),
     createRoute({ getParentRoute: () => shell, path: "/organisation/people", component: PeoplePage }),
+    createRoute({ getParentRoute: () => shell, path: "/organisation/people/$id", component: Person }),
   ]),
   createRoute({ getParentRoute: () => root, path: "/signed-out", component: SignedOut }),
 ]);

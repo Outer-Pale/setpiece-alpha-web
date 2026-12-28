@@ -1,28 +1,26 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useCancelInvite, useColleagues, useInvites, useMe, useNotAdmin, useResendInvite, type ApiError, type Invite } from "@/api";
+import { useCancelInvite, useInvites, useMe, useMembers, useNotAdmin, useResendInvite, type Invite } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findColleagues, toColleagues, type Named } from "@/examples/colleagues";
 import { off, phase } from "@/lib/busy";
 import { peopleWords } from "@/messages/people-words";
-import { fill, words } from "@/messages/words";
+import { fill } from "@/messages/words";
 import { PageHeading } from "@/shell/page-heading";
 import { InviteDialog, InviteSent, useInvite } from "./invite-dialog";
 import { Notice } from "./notice";
+import { isForbidden, Refused } from "./refused";
 
 // Organisation settings, People (design/people-admin.md; the ids in the comments are its states): everyone in the
 // organisation and everyone invited, for its admins. Each admin route checks for itself; this page only shows the answer.
-// Still to come: deactivated people and who else is an admin (plan 3.5's list), two-step sign-in (O3 and O4, 3.6), and
-// the page a person's row opens (3.9).
-
-const isForbidden = (error: ApiError | null) => error?.status === 403 && error.code === "forbidden";
+// Still to come: two-step sign-in (O3 and O4, plan 3.6).
 
 /** Who a change to an invite was about. The list may have lost them by the time it ends. */
 type About = { change: "resend" | "cancel"; id: string; label: string; email: string };
 
 export function PeoplePage() {
-  const people = useColleagues();
+  const people = useMembers();
   const invites = useInvites();
   const invite = useInvite();
   const resend = useResendInvite();
@@ -30,7 +28,7 @@ export function PeoplePage() {
   const [about, setAbout] = useState<About | null>(null);
 
   // O2, from the list or from a change made after the person stopped being an admin.
-  const refused = [invites.error, invite.send.error, resend.error, cancel.error].some(isForbidden);
+  const refused = [people.error, invites.error, invite.send.error, resend.error, cancel.error].some(isForbidden);
   useNotAdmin(refused);
   if (refused) return <Refused />;
 
@@ -64,22 +62,6 @@ export function PeoplePage() {
           (next.change === "resend" ? resend : cancel).mutate({ id: next.id });
         }}
       />
-    </div>
-  );
-}
-
-/** O2, in place of the page. */
-function Refused() {
-  const box = useRef<HTMLDivElement>(null);
-  // What had the focus went with the page.
-  useEffect(() => {
-    if (document.activeElement === document.body) box.current?.focus();
-  }, []);
-  return (
-    <div ref={box} tabIndex={-1} role="alert" className="flex flex-col gap-2 outline-none">
-      <PageHeading>{peopleWords["org.refused.title"]}</PageHeading>
-      <p>{peopleWords["org.refused.body"]}</p>
-      <Link to="/examples">{words["action.to-list"]}</Link>
     </div>
   );
 }
@@ -140,7 +122,7 @@ function People({
   changing,
   onChange,
 }: {
-  people: ReturnType<typeof useColleagues>;
+  people: ReturnType<typeof useMembers>;
   invites: ReturnType<typeof useInvites>;
   /** A change is in flight, so no other may start. */
   busy: boolean;
@@ -170,9 +152,11 @@ function People({
     [people.data, invites.data],
   );
   const invited = useMemo(() => new Map(invites.data?.items.map((invite) => [invite.id, invite])), [invites.data]);
+  const members = useMemo(() => new Map(people.data?.items.map((member) => [member.id, member])), [people.data]);
   const query = text.trim();
-  // Nothing typed finds everyone.
-  const found = loaded ? findColleagues(everyone, query) : [];
+  const deactivated = ({ id }: Named) => members.get(id)?.status === "deactivated";
+  // Nothing typed finds everyone. In order of name, but deactivated people last.
+  const found = loaded ? findColleagues(everyone, query).sort((a, b) => Number(deactivated(a)) - Number(deactivated(b))) : [];
 
   return (
     <section aria-label={peopleWords["people.heading"]} className="flex flex-col gap-3">
@@ -214,11 +198,19 @@ function People({
         <ul className="flex flex-col divide-y">
           {found.map((person) => {
             const invite = invited.get(person.id);
+            const member = members.get(person.id);
+            const name = person.id === me ? fill(peopleWords["people.you"], { person: person.label }) : person.label;
             return (
               <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="flex min-w-0 flex-col wrap-anywhere">
                   <span className="text-sm font-medium">
-                    {person.id === me ? fill(peopleWords["people.you"], { person: person.label }) : person.label}
+                    {member ? (
+                      <Link to="/organisation/people/$id" params={{ id: person.id }} className="underline underline-offset-4">
+                        {name}
+                      </Link>
+                    ) : (
+                      name
+                    )}
                   </span>
                   {person.under && <span className="text-sm text-muted-foreground">{person.under}</span>}
                 </span>
@@ -240,7 +232,10 @@ function People({
                     }}
                   />
                 ) : (
-                  <Status>{peopleWords["status.active"]}</Status>
+                  <span className="flex gap-3">
+                    {member?.admin && <Status>{peopleWords["people.admin"]}</Status>}
+                    <Status>{peopleWords[`status.${member?.status ?? "active"}`]}</Status>
+                  </span>
                 )}
               </li>
             );

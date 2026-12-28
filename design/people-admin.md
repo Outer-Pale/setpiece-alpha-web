@@ -87,11 +87,13 @@ A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.
 | I10 | Failed | Any other failure | The catalogue row. What was typed stays | `ask.retry`, when the answer allows a retry |
 | I11 | Timed out | `deadline-exceeded`, or any other 504: the invite may have gone | `invite.unsure`. The list reloads | `ask.retry`, which can't invite them twice |
 
-`invite.view` opens that person's page, so 3.9 adds it, with the links from People. An invite in flight goes on when the dialog is closed. If it then fails, the dialog opens again with what was typed; if it works, the page says I4's words.
+`invite.view` opens that person's page and forgets what was typed. An invite in flight goes on when the dialog is closed. If it then fails, the dialog opens again with what was typed; if it works, the page says I4's words.
 
 ## Person page
 
-The heading is `{person}`. Under it: `person.email`, `person.status` with the status words above, and `people.admin` for an admin. What the page offers follows the status.
+The heading is `{person}`. Under it: `person.email`, `person.status` with the status words above, and `people.admin` for an admin. What the page offers follows the status. `person.back` is above the heading in every state but O2.
+
+When the page can't load again after a change, the change's message stays and D2 takes the place of the rest. If that message has `ask.retry`, D2 is left out: its button loads the page again too. When only the list of people can't be loaded, the page can't tell whether D4 applies, so it offers every button and D8 answers.
 
 | Status | What it offers |
 |---|---|
@@ -110,7 +112,7 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 | D8 | Refused, the only admin | The service refused because no admin would be left. Usually D4 comes first; this is two admins acting at once | `last-admin.title`, `last-admin.note` | Make someone else an admin |
 | D9 | Not finished | The change failed or timed out, `deadline-exceeded` included. Keycloak, the admin role and the record are changed one after another, so part of it may have happened | `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
 | D10 | Email not sent | The mail server didn't take a reset, or no email is set up | `email.failed.title`, `email.failed.body`, and the contact line when a contact is set | `ask.retry` |
-| D11 | Changed meanwhile | 409 `member-deactivated` on a reset or on Make admin, or 409 `no-email` on a reset: the page was out of date, and nothing was done. Not D9 | The question closes and the page loads again, with the buttons for how the person is now, or `reset.no-email` | Carry on |
+| D11 | Changed meanwhile | 409 `member-deactivated` on a reset or on Make admin, or 409 `no-email` on a reset: the page was out of date, and nothing was done. Not D9 | The question closes, the page says `person.stale`, seen and announced, and loads again, with the buttons for how the person is now, or `reset.no-email` | Carry on |
 
 | Change | The question | Its button | When it is done |
 |---|---|---|---|
@@ -295,6 +297,7 @@ Built by 3.9.
 | `person.email` | Email |
 | `person.status` | Status |
 | `person.back` | Back to people |
+| `person.stale` | Nothing was done, because this page was out of date. It now shows how things are. |
 | `person.gone.title` | This person isn't here |
 | `person.gone.body` | The link may be wrong. Look for them in the list of people. |
 | `last-admin.title` | Your organisation needs an admin |
