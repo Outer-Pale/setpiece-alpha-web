@@ -1,6 +1,5 @@
 // Words of Organisation settings (design/people-admin.md, "Words for People and Invite"), copied word for word;
-// test/messages.test.ts keeps the two equal. The `two-step.*` words are for plan 3.6, which gives O3 its code, and
-// `invite.view` for 3.9, which builds the page it opens.
+// test/messages.test.ts keeps the two equal. The `two-step.*` words are for plan 3.6, which gives O3 its code.
 export const peopleWords = {
   "org.menu": "Organisation settings",
   "org.heading": "Organisation settings",

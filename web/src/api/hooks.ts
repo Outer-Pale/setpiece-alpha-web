@@ -24,6 +24,10 @@ export type Holder = Json<paths["/v1/examples/{id}/holders"]["get"]["responses"]
 export type Person = Json<PeoplePaths["/v1/people"]["get"]["responses"][200]>["items"][number];
 /** An invite nobody has used; `expired` when its link ran out first. */
 export type Invite = Json<PeoplePaths["/v1/people/invites"]["get"]["responses"][200]>["items"][number];
+/** Someone in the organisation as its admins see them, deactivated people included. */
+export type Member = Json<PeoplePaths["/v1/people/members"]["get"]["responses"][200]>["items"][number];
+export type MemberChange = "reset-password" | "make-admin" | "remove-admin" | "deactivate" | "reactivate";
+export type MemberChangeInput = { id: string; change: MemberChange };
 export type SendInviteInput = Body<PeoplePaths["/v1/people/invites"]["post"]>;
 export type InviteInput = { id: string };
 export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
@@ -109,6 +113,25 @@ export const invitesQuery = () =>
   queryOptions<Whole<Invite>, ApiError>({
     queryKey: ["invites"],
     queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people/invites", { params: { query }, signal }), { signal })),
+  });
+
+const memberKeys = {
+  all: ["members"] as const,
+  list: () => ["members", "list"] as const,
+  detail: (id: string) => ["members", "detail", id] as const,
+};
+
+/** Everyone in the organisation, deactivated people too, and who is an admin. For its admins, as the invites are. */
+export const membersQuery = () =>
+  queryOptions<Whole<Member>, ApiError>({
+    queryKey: memberKeys.list(),
+    queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people/members", { params: { query }, signal }), { signal })),
+  });
+
+export const memberQuery = (id: string) =>
+  queryOptions<Member, ApiError>({
+    queryKey: memberKeys.detail(id),
+    queryFn: async ({ signal }) => (await call(() => api.GET("/v1/people/members/{id}", { params: { path: { id } }, signal }), { signal })).data,
   });
 
 /** Whether the person is an admin, for the menu only. A platform without the route answers 404. */
@@ -237,12 +260,12 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
 });
 
 /**
- * Reads the people and the invites again. Someone may have joined since, so it is both. A change that worked waits for
+ * Reads the people and the invites again. Someone may have joined since, so it is all of them. A change that worked waits for
  * it, so that no row still offers the invite it replaced; one that failed doesn't, so that the person hears of it at once.
  */
 const reloadPeople = (queryClient: QueryClient) =>
   Promise.all(
-    [invitesQuery().queryKey, colleaguesQuery().queryKey].map(async (queryKey) => {
+    [invitesQuery().queryKey, colleaguesQuery().queryKey, memberKeys.all].map(async (queryKey) => {
       // A first load still running would be kept instead of read again, and it may have missed the change.
       await queryClient.cancelQueries({ queryKey });
       await queryClient.invalidateQueries({ queryKey });
@@ -250,7 +273,7 @@ const reloadPeople = (queryClient: QueryClient) =>
   );
 
 // The answers have no name or email address, so nothing is taken from them.
-function inviteMutation<Input>(queryClient: QueryClient, send: (action: Action<Input>) => ReturnType<typeof call>): ChangeOptions<Input, void> {
+function peopleMutation<Input>(queryClient: QueryClient, send: (action: Action<Input>) => ReturnType<typeof call>): ChangeOptions<Input, void> {
   return {
     mutationFn: async (action) => void (await send(action)),
     onSuccess: async () => void (await reloadPeople(queryClient)),
@@ -259,18 +282,23 @@ function inviteMutation<Input>(queryClient: QueryClient, send: (action: Action<I
 }
 
 export const sendInviteMutation = (queryClient: QueryClient) =>
-  inviteMutation<SendInviteInput>(queryClient, ({ input, key }) =>
+  peopleMutation<SendInviteInput>(queryClient, ({ input, key }) =>
     call(() => api.POST("/v1/people/invites", { body: input, headers: { "idempotency-key": key } })),
   );
 
 export const resendInviteMutation = (queryClient: QueryClient) =>
-  inviteMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
+  peopleMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
     call(() => api.POST("/v1/people/invites/{id}/resend", { params: { path: { id } }, body: {}, headers: { "idempotency-key": key } })),
   );
 
 export const cancelInviteMutation = (queryClient: QueryClient) =>
-  inviteMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
+  peopleMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
     call(() => api.DELETE("/v1/people/invites/{id}", { params: { path: { id } }, headers: { "idempotency-key": key } })),
+  );
+
+export const changeMemberMutation = (queryClient: QueryClient) =>
+  peopleMutation<MemberChangeInput>(queryClient, ({ input: { id, change }, key }) =>
+    call(() => api.POST(`/v1/people/members/{id}/${change}`, { params: { path: { id } }, body: {}, headers: { "idempotency-key": key } })),
   );
 
 /**
@@ -362,6 +390,25 @@ export function useSendInvite(onSent: () => void, onSuccess: () => void, onFailu
 }
 export const useResendInvite = () => useAction(resendInviteMutation(useQueryClient()));
 export const useCancelInvite = () => useAction(cancelInviteMutation(useQueryClient()));
+export const useMembers = () => useQuery(membersQuery());
+export const useMember = (id: string) => useQuery(memberQuery(id));
+/**
+ * `leave` may answer a promise for a change that ends the admin's own session: it is waited for in place of the reload,
+ * which could only be refused, even when the page has gone by then. When it fails, the reload says how things are.
+ */
+export function useChangeMember(leave: (input: MemberChangeInput) => Promise<void> | undefined) {
+  const options = changeMemberMutation(useQueryClient());
+  return useAction<MemberChangeInput, void>({
+    ...options,
+    onSuccess: async (...sent) => {
+      const left = await leave(sent[1].input)?.then(
+        () => true,
+        () => false,
+      );
+      if (!left) await options.onSuccess?.(...sent);
+    },
+  });
+}
 /** True only once the platform has said so. */
 export const useIsAdmin = (): boolean => useQuery(adminQuery()).data?.admin === true;
 /** With `refused`, an admin route has just said the person isn't an admin, so the menu drops its item now. */

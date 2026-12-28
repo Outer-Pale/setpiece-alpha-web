@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSendInvite, type ApiError, type SendInviteInput } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -93,7 +94,7 @@ export function InviteDialog({ invite, busy, onStart }: { invite: Invite; busy: 
   );
 }
 
-function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, onStart }: { invite: Invite; busy: boolean; onStart: () => void }) {
+function InviteForm({ invite: { typed, type, empty, errors, setErrors, send }, busy, onStart }: { invite: Invite; busy: boolean; onStart: () => void }) {
   const ids = useId();
   const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
   const message = useRef<HTMLDivElement>(null);
@@ -140,6 +141,7 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
         </div>
         <InviteFailed
           send={send}
+          onView={empty}
           onRetry={
             unchanged
               ? () => {
@@ -212,7 +214,15 @@ export function InviteSent({ send: { status, input } }: { send: Invite["send"] }
 }
 
 /** Or it didn't, or may not have (I5 to I11). */
-function InviteFailed({ send: { error, input }, onRetry }: { send: Invite["send"]; onRetry: (() => void) | undefined }) {
+function InviteFailed({
+  send: { error, input },
+  onView,
+  onRetry,
+}: {
+  send: Invite["send"];
+  onView: () => void;
+  onRetry: (() => void) | undefined;
+}) {
   const email = input?.email ?? "";
   if (!error || Object.keys(refusedFields(error)).length) return null;
   const again = onRetry && { onRetry };
@@ -220,13 +230,22 @@ function InviteFailed({ send: { error, input }, onRetry }: { send: Invite["send"
     return <Notice error={error} title={peopleWords["invite.unsent.title"]} body={peopleWords["invite.unsent.body"]} contact {...again} />;
   if (error.code in REFUSED) {
     const words = REFUSED[error.code as keyof typeof REFUSED];
+    // I6 and I8 say whose the email is.
+    const { personId } = (error.problem ?? {}) as { personId?: string };
     return (
-      <Notice
-        error={error}
-        title={fill(peopleWords[`${words}.title`], { email })}
-        body={peopleWords[`${words}.body`]}
-        contact={error.code === "email-unavailable"}
-      />
+      <>
+        <Notice
+          error={error}
+          title={fill(peopleWords[`${words}.title`], { email })}
+          body={peopleWords[`${words}.body`]}
+          contact={error.code === "email-unavailable"}
+        />
+        {personId && (
+          <Link to="/organisation/people/$id" params={{ id: personId }} className="text-sm underline underline-offset-4" onClick={onView}>
+            {peopleWords["invite.view"]}
+          </Link>
+        )}
+      </>
     );
   }
   // Any 504, from the service or from something in front of it: the invite may have gone.

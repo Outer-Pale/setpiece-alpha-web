@@ -16,7 +16,9 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useLocation: ({ select }: { select: (l: { pathname: string }) => string }) => select({ pathname: location.pathname }),
   Outlet: () => null,
-  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => <a href={to} {...rest}>{children}</a>,
+  Link: ({ to, params, children, ...rest }: { to: string; params?: { id: string }; children: ReactNode }) => (
+    <a href={to.replace("$id", params?.id ?? "")} {...rest}>{children}</a>
+  ),
 }));
 
 const ALICE = { id: "0a5c1f2e-1111-4a11-8a11-000000000001", name: "Alice Example", email: "alice@example.test" };
@@ -24,7 +26,7 @@ const BOB = { id: "1b4e28ba-2fa1-41d2-883f-0016d3cca427", name: "Bob Example", e
 type Invite = { id: string; name: string; email: string; status: "invited" | "expired"; sentAt: string; expiresAt: string };
 type Route = "me" | "admin" | "people" | "invites" | "send" | "resend" | "cancel";
 
-let people: { id: string; name?: string; email?: string }[];
+let people: { id: string; name?: string; email?: string; status?: "deactivated"; admin?: boolean }[];
 let invites: Invite[];
 let made: number;
 let seen: { route: Route; request: Request; body: unknown }[];
@@ -49,7 +51,7 @@ const answer = ({ id, status, sentAt, expiresAt }: Invite) => ({ id, status, sen
 function routeOf(method: string, path: string): Route {
   if (path === "/auth/me") return "me";
   if (path === "/api/v1/people/me") return "admin";
-  if (path === "/api/v1/people") return "people";
+  if (path === "/api/v1/people/members") return "people";
   if (method === "DELETE") return "cancel";
   if (path.endsWith("/resend")) return "resend";
   if (path === "/api/v1/people/invites") return method === "POST" ? "send" : "invites";
@@ -58,7 +60,7 @@ function routeOf(method: string, path: string): Route {
 const own: Record<Route, (path: string, body: { firstName: string; lastName: string; email: string }) => Response> = {
   me: () => json(200, { personId: ALICE.id, name: ALICE.name, email: ALICE.email, organisation: "Development" }),
   admin: () => json(200, { admin: true }),
-  people: () => json(200, { items: people }),
+  people: () => json(200, { items: people.map((one) => ({ status: "active", admin: one.id === ALICE.id, ...one })) }),
   invites: () => json(200, { items: invites }),
   send: (_path, { firstName, lastName, email }) => {
     const invite = newInvite(firstName, lastName, email);
@@ -156,12 +158,27 @@ test("P1, P2: everyone and every invite in order of name, with their status; the
   wait.go();
   await row(BOB.name);
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-    expect.stringContaining(`${fill(w["people.you"], { person: ALICE.name })}${ALICE.email}${w["status.active"]}`),
+    expect.stringContaining(`${fill(w["people.you"], { person: ALICE.name })}${ALICE.email}${w["people.admin"]}${w["status.active"]}`),
     expect.stringContaining(`Anna Oldanna@example.test${w["status.expired"]}`),
     expect.stringContaining(`${BOB.name}${BOB.email}${w["status.active"]}`),
     expect.stringContaining(`Zoe Lastzoe@example.test${w["status.invited"]}`),
   ]);
   expect(screen.queryByText(w["people.none"])).toBeNull();
+});
+
+test("P2: deactivated people come last, and only people who have joined have a page to open", async () => {
+  invites = [newInvite("Zoe", "Last", "zoe@example.test")];
+  people = [{ ...BOB, status: "deactivated" }, ALICE, { id: "2c5e0000-0000-4000-8000-000000000003", name: "Cat Other", admin: true }];
+  open();
+  await row(BOB.name);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect.stringContaining(ALICE.name),
+    expect.stringContaining(`Cat Other${w["people.admin"]}${w["status.active"]}`),
+    expect.stringContaining("Zoe Last"),
+    `${BOB.name}${BOB.email}${w["status.deactivated"]}`,
+  ]);
+  expect(screen.getByRole("link", { name: BOB.name }).getAttribute("href")).toBe(`/organisation/people/${BOB.id}`);
+  expect(screen.queryByRole("link", { name: "Zoe Last" })).toBeNull();
 });
 
 test("P3: only the admin", async () => {
@@ -358,6 +375,12 @@ test.each([
   expect(dialog().getByText(w[`${key}.body`])).toBeTruthy();
   expect(dialog().queryByRole("button", { name: w["ask.retry"] })).toBeNull();
   expect(calls("send")).toHaveLength(1);
+  const view = dialog().queryByRole("link", { name: w["invite.view"] });
+  if (!code.includes("member")) return expect(view).toBeNull();
+  expect(view!.getAttribute("href")).toBe(`/organisation/people/${BOB.id}`);
+  view!.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(view!);
+  expect(sessionStorage.length).toBe(0);
 });
 
 test("I11: a timeout says it isn't known, and the list is read again", async () => {

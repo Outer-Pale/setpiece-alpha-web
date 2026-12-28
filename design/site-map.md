@@ -14,6 +14,7 @@ Route parameters are written in the spec's form, `/examples/:id`. TanStack Route
 | `/me` | My profile | yes | any signed-in person | T3-04, plan 3.10 (Change password, which opens Keycloak's page and comes back here) |
 | `/organisation` | none | | | Plan 3.8: goes to `/organisation/people` |
 | `/organisation/people` | Organisation settings, People | yes | any admin; anyone else gets "Only admins can open this" (`design/people-admin.md`) | Plan 3.8 |
+| `/organisation/people/:id` | Organisation settings, one person | yes | any admin; anyone else gets "Only admins can open this" (`design/people-admin.md`) | Plan 3.9 |
 | `/signed-out` | Signed out | no | anyone, signed in or not; the post-logout landing page | T2-04, T3-04 |
 | any other path | Page not found | yes | any signed-in person | T3-02 |
 

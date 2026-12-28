@@ -88,7 +88,7 @@ Shows, at `/me`, the person's name, email and person id, a copy button for the i
 
 ## Organisation settings
 
-People and Invite, at `/organisation/people`, for admins: `design/people-admin.md` has the states and the words (plan 3.8).
+People and Invite, at `/organisation/people`, for admins: `design/people-admin.md` has the states and the words (plan 3.8). So does one person's page, at `/organisation/people/:id` (plan 3.9).
 
 ## Signed out
 

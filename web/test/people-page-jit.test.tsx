@@ -34,6 +34,7 @@ let replies: Map<string, { body: string; status: number; answer: unknown }>;
 let instead: Record<string, ((own: () => Response) => Response | Promise<Response>)[]>;
 
 const PEOPLE = "/api/v1/people";
+const MEMBERS = "/api/v1/people/members";
 const INVITES = "/api/v1/people/invites";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const problem = (status: number, code: string) =>
@@ -66,7 +67,7 @@ function send(key: string | null, body: string): Response {
 function service({ method, path, key }: Call, body: string): Response {
   if (path === "/auth/me") return json(200, { personId: ALICE.id, name: ALICE.name, email: ALICE.email, organisation: "Development" });
   if (path === `${PEOPLE}/me`) return json(200, { admin: true });
-  if (path === PEOPLE) return json(200, { items: [BOB, ALICE] });
+  if (path === MEMBERS) return json(200, { items: [BOB, ALICE].map((one) => ({ ...one, status: "active", admin: one === ALICE })) });
   if (path === INVITES) return method === "POST" ? send(key, body) : json(200, { items: invites });
   if (method === "DELETE") {
     const at = invites.findIndex((invite) => path === `${INVITES}/${invite.id}`);
