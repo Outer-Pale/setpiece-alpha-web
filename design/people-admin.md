@@ -57,8 +57,8 @@ The heading is `org.heading`, with `people.heading` under it and the button `inv
 | Status | When | What it says |
 |---|---|---|
 | Active | They can sign in | `status.active` |
-| Invited | They were invited and haven't joined, and no link they were sent has run out. Also when the email didn't go (I5) | `status.invited` |
-| Invite expired | The link ran out before they used it | `status.expired` |
+| Invited | They were invited and haven't joined, and the newest link sent to them still works. Also when no email has gone yet (I5) | `status.invited` |
+| Invite expired | The newest link sent to them ran out before they used it | `status.expired` |
 | Deactivated | An admin deactivated them | `status.deactivated` |
 
 ## Invite
@@ -144,10 +144,10 @@ A dialog that moves the ticked items to one new owner. Finding the new owner wor
 | T4 | Chosen | A person was chosen | `{new}` in the field, then `transfer.body`. This is the question: there is no second one | `transfer.submit`; `transfer.close` |
 | T5 | Transferring | The transfer is in flight | `transfer.busy` on the button, which can't fire again. Closing the dialog doesn't stop it: What they own shows the result | Wait |
 | T6 | All moved | Items moved and none is left, after one try or several | `transfer.done.one` or `transfer.done.many`, then `transfer.tell`. What they own reloads | `transfer.close` |
-| T7 | Some moved | At least one item has moved to `{new}` in this dialog, in any try, and at least one is left | `transfer.partial.title`, `transfer.left` and the name of each item still in the reloaded list. The new owner stays chosen | `transfer.retry`, which sends only the items left; `transfer.close` |
-| T8 | None moved | Nothing has moved to `{new}` in this dialog, in any try, and the reloaded list still has at least one of the items | `transfer.failed.title`, `transfer.left` and their names, and the contact line when a contact is set | As T7 |
-| T9 | Some already gone | An item that failed isn't in the reloaded list, and its answer says it was deleted or isn't theirs | `transfer.gone` and its name, after the words of T6, T7 or T8. It isn't counted as moved. When nothing has moved and none is left, `transfer.failed.title` and `transfer.gone` only | `transfer.close` |
-| T10 | Not known | The transfer failed or timed out, and the list can't be reloaded | `transfer.unsure.title`, `transfer.unsure.body` and the name of each item with no answer. Never T7 or T8, which would be a guess | `ask.retry`, which loads the list again; then T6, T7, T8 or T9 |
+| T7 | Some moved | At least one item has moved to `{new}` in this dialog, in any try, and at least one is left | `transfer.partial.title`, `transfer.left` and the name of each item whose answer says it didn't move, but T9's. The new owner stays chosen | `transfer.retry`, which sends only the items left; `transfer.close` |
+| T8 | None moved | Nothing has moved to `{new}` in this dialog, in any try, and at least one item is left | `transfer.failed.title`, `transfer.left` and their names, and the contact line when a contact is set | As T7 |
+| T9 | Some already gone | An item's answer says it was deleted or is no longer theirs | `transfer.gone` and its name, after the words of T6, T7 or T8. It isn't counted as moved. When nothing has moved and none is left, `transfer.failed.title` and `transfer.gone` only | `transfer.close` |
+| T10 | Not known | At least one item has no answer: the transfer timed out or the connection was lost. This comes before T6 to T9, which show only once every item has an answer; the reloaded list alone can't say whether an item moved or was deleted | `transfer.unsure.title`, `transfer.unsure.body` and the name of each item with no answer | `ask.retry`, which sends those items again to the same new owner. One that had already moved answers as moved; then T6, T7, T8 or T9 |
 | T11 | New owner refused | The service says the new owner has no active account, so nothing in that request moved | `transfer.refused.title`, `transfer.refused.body`. The choice is cleared | Choose someone else |
 | T12 | To yourself, refused | The service says the new owner is the admin. T2 normally stops it first | `transfer.self.title`, `transfer.self.body`. The choice is cleared | Choose someone else |
 
@@ -331,7 +331,7 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 | Key | Text |
 |---|---|
 | `own.heading` | What they own |
-| `own.loading` | Loading what they own |
+| `own.loading` | Loading this list |
 | `own.heading.self` | What you own |
 | `own.note` | You can transfer these to a colleague. You can't open the ones that aren't shared with you. |
 | `own.note.self` | You can transfer these to a colleague. |
@@ -358,12 +358,12 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 | `transfer.done.many` | {new} now owns {done} more items. |
 | `transfer.tell` | Setpiece doesn't tell them, so let them know. |
 | `transfer.partial.title` | {done} of {count} transferred to {new} |
-| `transfer.failed.title` | Nothing was transferred |
+| `transfer.failed.title` | Nothing was transferred to {new} |
 | `transfer.left` | {person} still owns: |
 | `transfer.gone` | Already deleted or moved by someone else: |
 | `transfer.retry` | Transfer what is left |
 | `transfer.unsure.title` | We can't tell what was transferred |
-| `transfer.unsure.body` | These may or may not have moved to {new}. Try again to check: |
+| `transfer.unsure.body` | These may or may not have moved to {new}. Try again to finish: |
 | `transfer.refused.title` | You can't transfer to {new} |
 | `transfer.refused.body` | They don't have an active account in your organisation. Choose someone else. |
 | `transfer.self.title` | You can't transfer to yourself |
