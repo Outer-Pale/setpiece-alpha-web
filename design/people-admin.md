@@ -116,9 +116,9 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 | Make admin | `admin.make.ask`, `admin.make.body` | `admin.make.submit` | `admin.make.done`; when the reloaded page doesn't show it yet, also `admin.make.later` |
 | Remove admin | `admin.remove.ask`, `admin.remove.body` | `admin.remove.submit` | `admin.remove.done` |
 | Remove admin, yourself | `admin.remove.ask.self`, `admin.remove.body.self` | `admin.remove.submit` | O2 takes the page, with no other message |
-| Deactivate | `deactivate.ask`, `deactivate.body`, `deactivate.body.owned` | `deactivate.submit` | `deactivate.done` |
+| Deactivate | `deactivate.ask`, `deactivate.body`, `deactivate.body.owned`; for an admin also `deactivate.body.admin` | `deactivate.submit` | `deactivate.done` |
 | Deactivate, yourself | `deactivate.ask.self`, `deactivate.body.self` | `deactivate.submit` | Signs out, to Signed out |
-| Reactivate | `reactivate.ask`, `reactivate.body`; when they are still marked as an admin, also `reactivate.body.admin` | `reactivate.submit` | `reactivate.done` |
+| Reactivate | `reactivate.ask`, `reactivate.body` | `reactivate.submit` | `reactivate.done` |
 
 A deactivated person who tries to sign in sees `accountDisabledMessage` (`design/sign-in-pages.md`).
 
@@ -185,7 +185,7 @@ What an admin meets on Keycloak's pages. Read off Keycloak 26.8.2 running the pl
 
 ## The invited person
 
-What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's own organisation invites (`docs/designs/invites.md` in set-piece-project). The invite's states were met in Keycloak 26.8.2, but for a name that is too long. The admin's reset email wasn't: 3.9 settles how it is sent.
+What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's own organisation invites (`docs/designs/invites.md` in set-piece-project). The invite's states were met in Keycloak 26.8.2, but for a name that is too long. The admin's reset email was tried there too (3.5).
 
 | State | When | What the person sees |
 |---|---|---|
@@ -196,7 +196,8 @@ What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's
 | Joined | The form was accepted | No page: they are signed in and land on the app's Home |
 | Link no longer works | It was used, was cancelled or was replaced by a newer one | `expiredActionMessage` as the heading, then `staleInviteOrgLink` |
 | Link no longer works | It ran out | `errorTitle`, then `expiredActionTokenNoSessionMessage` or `expiredActionMessage` |
-| Reset email from an admin | An admin sent a password reset | `admin-reset.email.subject`, `admin-reset.email.body`. The keys are names for the meaning: 3.9 maps them to the email it uses |
+| Reset email from an admin | An admin sent a password reset | `executeActionsSubject`, `executeActionsBody` |
+| Reset link opened | The link in that email, unused and within its 30 minutes | `confirmExecutionOfActions` as the heading, `requiredAction.UPDATE_PASSWORD`, and `proceedWithAction`, which opens the New password page. Keycloak shows this page first |
 
 A dead reset link and a dead invite link share `expiredActionMessage` and `expiredActionTokenNoSessionMessage`. The approved words for both, in `design/sign-in-pages.md`, tell the reader to choose "Forgotten your password?", which an invited person can't use because they have no account yet. `link.expired.any` replaces both. That changes approved words, so it is Harry's to approve; until then those two keep the approved words.
 
@@ -319,6 +320,7 @@ Built by 3.9.
 | `deactivate.ask` | Deactivate {person}? |
 | `deactivate.body` | They won't be able to sign in. If they are signed in now, they can carry on for about a minute. You can reactivate them later. |
 | `deactivate.body.owned` | What they own stays theirs, and people it is shared with can still open it. You can transfer it before or after. |
+| `deactivate.body.admin` | They will stop being an admin, and won't be one if you reactivate them. |
 | `deactivate.ask.self` | Deactivate your own account? |
 | `deactivate.body.self` | You'll be signed out and won't be able to sign in again. Only another admin can reactivate you. |
 | `deactivate.submit` | Deactivate |
@@ -326,7 +328,6 @@ Built by 3.9.
 | `reactivate.open` | Reactivate |
 | `reactivate.ask` | Reactivate {person}? |
 | `reactivate.body` | They can sign in again with the password they had, and open what is still theirs or shared with them. |
-| `reactivate.body.admin` | They will be an admin again. |
 | `reactivate.submit` | Reactivate |
 | `reactivate.done` | {person} can sign in again. |
 
@@ -419,7 +420,7 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 
 ## Words for the invited person and the admin's reset email
 
-The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `link.expired.any`. In `orgInviteBody`, `{0}` is the link, `{3}` the organisation and `{4}` how long the link lasts, such as "7 days". `orgInviteBodyPersonalized`, which Keycloak uses when it has both names, takes the same words. In the reset email, `{organisation}`, `{link}` and `{time}` are the same three. `\n` is a line break. The HTML versions have the same words, with the link on "Set up your account" or "Choose a new password", as `passwordResetBodyHtml` does. Keycloak's words stay for `email`, `firstName`, `lastName` and `requiredFields`.
+The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `link.expired.any`. In `orgInviteBody`, `{0}` is the link, `{3}` the organisation and `{4}` how long the link lasts, such as "7 days". `orgInviteBodyPersonalized`, which Keycloak uses when it has both names, takes the same words. In the reset email, `{0}` and `{4}` are the same two. Keycloak doesn't give that email the organisation's name. `\n` is a line break. The HTML versions have the same words, with the link on "Set up your account" or "Choose a new password", as `passwordResetBodyHtml` does. Keycloak's words stay for `email`, `firstName`, `lastName` and `requiredFields`.
 
 | Key | Text |
 |---|---|
@@ -435,19 +436,22 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 | `differentUserAuthenticated` | You are signed in as {0}. Open Setpiece and sign out, then open your link again. |
 | `staleInviteOrgLink` | If you have already joined, open Setpiece and sign in. |
 | `link.expired.any` | This link has expired or has already been used. If it was an invite, ask the person who invited you for a new one. If it was for a new password, choose "Forgotten your password?" when you sign in. |
-| `admin-reset.email.subject` | Choose a new Setpiece password |
-| `admin-reset.email.body` | An admin at {organisation} has sent you a link to choose a new password for Setpiece:\n\n{link}\n\nThe link works once, and for {time}. Your old password works until you choose a new one.\n\nIf you weren't expecting this, ask an admin before you use it. |
+| `executeActionsSubject` | Choose a new Setpiece password |
+| `executeActionsBody` | An admin at your organisation has sent you a link to choose a new password for Setpiece:\n\n{0}\n\nThe link works once, and for {4}. Your old password works until you choose a new one.\n\nIf you weren't expecting this, ask an admin before you use it. |
+| `confirmExecutionOfActions` | Your next step |
+| `requiredAction.UPDATE_PASSWORD` | Choose a new password |
+| `proceedWithAction` | Continue |
 
 ## What the words rely on
 
 | Build | What must be true |
 |---|---|
 | 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
-| 3.5 | Its own code for the only admin (D8). Deactivating signs the person out for good within about a minute: if the measured time is different, change `deactivate.body` and `deactivate.done`. Whether a deactivated admin stays an admin is 3.5's to settle: the words follow what the service says, on the page and in `reactivate.body.admin`. A deactivated admin never counts as the one admin left |
+| 3.5 | Built (`docs/designs/org-admin.md`, "Admins and accounts", in set-piece-project). The only admin is 409 `last-admin` (D8), and an email that wasn't taken is 503 `email-not-sent` (D10). Someone another admin has just deactivated is 409 `member-deactivated` on a reset or on Make admin, and no address is 409 `no-email`: reload the page for both. Deactivating signs the person out for good, and what they have open worked for 64 seconds when measured (65 is the most), so "about a minute" stands. A deactivated admin stops being an admin, and isn't one when reactivated |
 | 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu` |
 | 3.4, 3.8, 3.11 | The lists of people, of invites and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
-| 3.9 | The reset is a link by email, never a password the admin sees or types. Its own code when the mail server didn't take it (D10) |
+| 3.9 | The reset is a link by email, never a password the admin sees or types (3.5) |
 | 3.10 | The helper passes Keycloak's `kc_action` on, and gives `kc_action_status` back to `/me` |
 | 3.11 | An answer for each item, so T7 to T10 can name them, also for an example with no link to its organisation: never a plain `forbidden` for that, which would show O2 to an admin. An item already moved to the same new owner answers as moved, so a repeat after a timeout isn't T9. A code each for T11 and T12. The old owner loses rename, share and delete; everyone else's access stays |
 
