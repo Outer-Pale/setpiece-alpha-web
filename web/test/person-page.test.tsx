@@ -295,7 +295,12 @@ test("D9: when the page can't load again either, there is one Try again, and it 
   await screen.findByText(w["change.failed.title"]);
   await waitFor(() => expect(screen.queryByText(p["person.status"])).toBeNull());
   await waitFor(() => expect(buttons()).toEqual([w["ask.retry"]]));
+  const wait = held(() => service("POST", `${MEMBERS}/${BOB.id}/deactivate`));
+  instead[post(BOB.id, "deactivate")] = [wait.answer];
   press(w["ask.retry"]);
+  await screen.findByText(w["ask.busy"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  wait.go();
   await screen.findByText(fill(p["deactivate.done"], bob));
   expect(await screen.findByText(w["status.deactivated"])).toBeTruthy();
 });
@@ -306,8 +311,11 @@ test("a change that worked, then a page that can't load again: it says both, and
   change(p["deactivate.open"], p["deactivate.submit"]);
   await screen.findByText(fill(p["deactivate.done"], bob));
   expect(screen.queryByText(w["status.active"])).toBeNull();
-  press(words["action.retry"]);
+  const again = screen.getByRole("button", { name: words["action.retry"] });
+  again.focus();
+  fireEvent.click(again);
   await screen.findByText(w["status.deactivated"]);
+  focusHolds(BOB.name!);
 });
 
 test("D10: a reset email that didn't go is tried once, and Try again sends it with the same key", async () => {

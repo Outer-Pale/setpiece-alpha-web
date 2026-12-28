@@ -36,6 +36,7 @@ export function PersonPage({ id }: { id: string }) {
   const change = useChangeMember((input) => (self && input.change === "deactivate" ? signOut.mutateAsync() : undefined));
   /** The change being asked about (D5). */
   const [asking, setAsking] = useState<MemberChange | null>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   const stoppedBeingAdmin = self && change.status === "success" && change.input?.change === "remove-admin";
   const refused = stoppedBeingAdmin || [member.error, members.error, change.error].some(isForbidden);
@@ -54,16 +55,16 @@ export function PersonPage({ id }: { id: string }) {
       </InPlace>
     );
 
-  const phases = [phase(member), phase(members)];
-  // Without the list the page still works: the service refuses what it couldn't rule out (D8).
-  const now = phases[0] === "failed" ? "failed" : phases.includes("loading") ? "loading" : "loaded";
+  // Without the list the page still works: the service refuses what it couldn't rule out (D8). So the page waits for its
+  // first answer only, and reading a failed list again takes nothing away.
+  const now = phase(member) === "loaded" && !members.isFetched ? "loading" : phase(member);
   const person = member.data;
   const others = members.data?.items.filter((one) => one.id !== id) ?? [];
   const label = person ? labelOf(toColleagues({ items: [person, ...others], more: false }), id) : id;
-  const wholeList = phases[1] === "loaded" && members.data?.more === false;
+  const wholeList = phase(members) === "loaded" && members.data?.more === false;
   const onlyAdmin = wholeList && person?.admin === true && !others.some((one) => one.admin && one.status === "active");
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       {back}
       {person && <PageHeading>{label}</PageHeading>}
       {person && <Outcome person={person} label={label} self={self} change={change} />}
@@ -71,8 +72,16 @@ export function PersonPage({ id }: { id: string }) {
       <p role="status" className="text-sm empty:hidden">
         {now === "loading" && personWords["person.loading"]}
       </p>
-      {now === "failed" && member.error && !retries(change.error) && (
-        <ProblemState error={member.error} onRetry={() => void Promise.all([member.refetch(), members.refetch()])} />
+      {now === "failed" && member.error && !change.isPending && !retries(change.error) && (
+        <ProblemState
+          error={member.error}
+          onRetry={() => {
+            // The button goes with the message.
+            box.current?.focus();
+            void member.refetch();
+            void members.refetch();
+          }}
+        />
       )}
       {now === "loaded" && person && (
         <>

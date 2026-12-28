@@ -46,7 +46,7 @@ test("[3.9] an admin takes one person from invite to deactivated", async ({ pers
   // Invited: in the list, with no page to open yet.
   const email = newEmail();
   // A name of its own: other tests leave people behind, and two people with one name get their email in the heading.
-  const lastName = `Leaver${email.replace(/[^a-z]/g, "")}`;
+  const lastName = `Leaver${email.replace(/\D/g, "").replace(/\d/g, (digit) => "ghijklmnop"[Number(digit)]!)}${email.replace(/[^a-f]/g, "")}`;
   const person = `Sam ${lastName}`;
   await admin.getByRole("button", { name: w["invite.open"] }).click();
   const dialog = admin.getByRole("dialog", { name: w["invite.heading"] });
@@ -109,8 +109,8 @@ test("[3.9] an admin takes one person from invite to deactivated", async ({ pers
   const again = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   const visitor = await again.newPage();
   await visitor.goto("/examples");
+  // Keycloak refuses an account that is turned off on its username alone.
   await submit(visitor, { username: email });
-  await submit(visitor, { password });
   await expect(visitor.getByText(word("accountDisabledMessage"))).toBeVisible();
   await again.close();
   await context.close();
@@ -133,6 +133,8 @@ test("[3.9] an admin who deactivates themselves lands on Signed out, and Alice i
   await submit(page, { username });
   await submit(page, { password });
   await page.waitForURL("/organisation/people");
+  // The role can take a moment to work.
+  await openPeople(page);
   await page.getByRole("listitem").filter({ hasText: email }).getByRole("link").click();
   await expect(page.getByRole("button", { name: p["reset.open"] })).toHaveCount(0);
   await change(page, p["deactivate.open"], p["deactivate.ask.self"], p["deactivate.submit"]);

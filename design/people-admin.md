@@ -297,7 +297,7 @@ Built by 3.9.
 | `person.email` | Email |
 | `person.status` | Status |
 | `person.back` | Back to people |
-| `person.stale` | Nothing was done, because this page was out of date. It now shows how things are. |
+| `person.stale` | Nothing was done, because this page was out of date. |
 | `person.gone.title` | This person isn't here |
 | `person.gone.body` | The link may be wrong. Look for them in the list of people. |
 | `last-admin.title` | Your organisation needs an admin |
