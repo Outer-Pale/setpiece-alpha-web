@@ -238,6 +238,7 @@ function ShareBody({
           label={shareWords["share.search"]}
           field={field}
           setField={setField}
+          nameOf={label}
           input={input}
           colleagues={colleagues}
           loading={namesAre === "loading"}

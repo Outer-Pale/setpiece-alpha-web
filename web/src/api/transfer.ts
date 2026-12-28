@@ -36,34 +36,49 @@ export type TransferItem = OwnedItem & {
   error?: ApiError | undefined;
 };
 /** Every try to give these items to one new owner. */
-export type TransferRound = { from: string; to: string; items: TransferItem[] };
+export type TransferRound = {
+  from: string;
+  to: string;
+  items: TransferItem[];
+  /** What moved to other new owners since the dialog opened, by their ids: it counts again when one is chosen again. */
+  others: Record<string, TransferItem[]>;
+};
 
 /** T11, T12: the answer is about the new owner, so it is the same for every item. */
 export const refusesNewOwner = (error: ApiError | undefined) => error?.code === "new-owner-not-active" || error?.code === "new-owner-is-you";
 
 function outcomeOf(error: ApiError): TransferItem["outcome"] {
   if (error.status === 404 || error.code === "not-the-owner") return "gone";
-  // The helper answers `unavailable` for a connection it lost too, when the item may have moved. Only sample's own
-  // `authz-unavailable` says that it didn't.
+  // The helper answers `unavailable` for a connection it lost too, when the item may have moved. sample's own
+  // `authz-unavailable` says that this try didn't move it.
   if (error.status === undefined || (error.status >= 500 && error.code !== "authz-unavailable")) return "unknown";
   return error.code === "idempotency-in-progress" ? "unknown" : "left";
 }
 
+/** Whether an answer also settles an earlier try that had none: these come only once the service has seen who owns the item. */
+const settles = (error: ApiError) => outcomeOf(error) === "gone" || refusesNewOwner(error) || error.code === "not-linked";
+
 /** Sends what is due, one item after another: the items with no answer when there are any, else those left. */
-async function send(queryClient: QueryClient, { from, to, items }: TransferRound): Promise<TransferRound> {
+async function send(queryClient: QueryClient, round: TransferRound): Promise<TransferRound> {
+  const { from, to, items } = round;
   const due = items.some((item) => item.outcome === "unknown") ? "unknown" : "left";
-  // Something tried before may have changed since the list was read (412). An item with no answer goes exactly as it was.
+  // Something tried before may have changed since the list was read. An item with no answer goes exactly as it was, until a 412
+  // says that its version is an old one.
+  const outdated = ({ outcome, error }: TransferItem) => outcome === due && error !== undefined && (due === "left" || error.status === 412);
   const listed =
-    due === "left" && items.some((item) => item.outcome === due && item.error)
+    items.some(outdated)
       ? await queryClient.fetchQuery(ownedQuery(from)).catch(() => undefined)
       : undefined;
   const now = new Map(listed?.map((item) => [item.id, item]));
 
   const { retryDelay } = queryClient.getDefaultOptions().mutations ?? {};
-  // One count of automatic retries for the whole round, so that a platform that is down isn't waited for item by item.
+  // One count of automatic retries for the whole round, and no more sending after two items in a row with no answer, so that a
+  // platform that is down or hangs isn't waited for item by item.
   let retries = 0;
+  let silent = 0;
   let refused: ApiError | undefined;
   const transfer = async (item: TransferItem): Promise<TransferItem> => {
+    let unknown = item.outcome === "unknown";
     for (;;) {
       try {
         await call(() =>
@@ -77,7 +92,9 @@ async function send(queryClient: QueryClient, { from, to, items }: TransferRound
       } catch (error) {
         // A session or an admin role that has ended is about the person, not the item: the page takes over.
         if (!(error instanceof ApiError) || error.status === 401 || error.status === 403) throw error;
-        if (!shouldRetry(retries, error)) return { ...item, outcome: outcomeOf(error), error };
+        const outcome = outcomeOf(error);
+        unknown ||= outcome === "unknown";
+        if (!shouldRetry(retries, error)) return { ...item, outcome: unknown && !settles(error) ? "unknown" : outcome, error };
         const wait = typeof retryDelay === "function" ? retryDelay(retries, error) : (retryDelay ?? 0);
         retries += 1;
         await new Promise((resolve) => setTimeout(resolve, wait));
@@ -87,17 +104,18 @@ async function send(queryClient: QueryClient, { from, to, items }: TransferRound
 
   const sent: TransferItem[] = [];
   for (const item of items) {
-    if (item.outcome !== due) sent.push(item);
+    if (item.outcome !== due || silent === 2) sent.push(item);
     // One with no answer is still sent: it may have moved before the new owner was refused.
     else if (refused && due === "left") sent.push({ ...item, error: refused });
     else {
-      const version = now.get(item.id)?.version ?? item.version;
+      const version = (outdated(item) && now.get(item.id)?.version) || item.version;
       const result = await transfer(version === item.version ? item : { ...item, version, key: newIdempotencyKey() });
       if (refusesNewOwner(result.error)) refused = result.error;
+      silent = result.outcome === "unknown" ? silent + 1 : 0;
       sent.push(result);
     }
   }
-  return { from, to, items: sent };
+  return { ...round, items: sent };
 }
 
 export const useOwned = (person: string) => useQuery(ownedQuery(person));
@@ -137,8 +155,12 @@ export function useTransfer(onSettled: (round: TransferRound) => void) {
     status,
     isPending,
     reset,
-    start: (from: string, to: string, items: (OwnedItem | TransferItem)[]) =>
-      run({ from, to, items: items.map((item) => ({ ...item, key: newIdempotencyKey(), outcome: "left" })) }),
+    /** After a round for someone else, `items` are what that one left. */
+    start: (from: string, to: string, items: (OwnedItem | TransferItem)[]) => {
+      const others = data ? { ...data.others, [data.to]: data.items.filter((item) => item.outcome === "moved") } : {};
+      const moved = others[to] ?? [];
+      run({ from, to, others, items: [...moved, ...items.map((item) => ({ ...item, key: newIdempotencyKey(), outcome: "left" as const }))] });
+    },
     again: () => {
       const last = data ?? variables;
       if (last) run(last);

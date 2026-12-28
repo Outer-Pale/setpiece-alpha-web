@@ -307,6 +307,7 @@ test("T7: what is left can go to someone else, who starts the counts again", asy
   instead = {};
   await choose("Carol");
   expect(dialog().queryByText(t["transfer.left"])).toBeNull();
+  expect(dialog().getByRole("heading", { name: fill(t["transfer.heading.one"], { person: SAM.name }) })).toBeTruthy();
   press(t["transfer.submit"], dialog());
   await dialog().findByText(fill(t["transfer.done.one"], { new: CAROL.name }));
   expect(sent(1)).toHaveLength(1);
@@ -379,15 +380,45 @@ test.each([
   expect([sent(2).length, sent(3).length]).toEqual([1, 1]);
 });
 
-test("a platform that is down is retried three times in all, not three times for each item", async () => {
+test("T10: a try that says nothing about the one before it, such as too many requests, settles nothing", async () => {
+  await open();
+  await openTransfer("Budget");
+  await choose("Bob");
+  instead[move(2)] = [lost(2, () => new TypeError("failed")), () => json(429, { message: "API rate limit exceeded" })];
+  press(t["transfer.submit"], dialog());
+  await dialog().findByText(t["transfer.unsure.title"]);
+  press(w["ask.retry"], dialog());
+  await dialog().findByText(fill(t["transfer.done.one"], { new: BOB.name }));
+});
+
+test("T10: an item with no answer that then turns out to have changed goes with its present version", async () => {
+  await open();
+  await openTransfer("Budget");
+  await choose("Bob");
+  instead[move(2)] = [() => problem(504, "deadline-exceeded")];
+  press(t["transfer.submit"], dialog());
+  await dialog().findByText(t["transfer.unsure.title"]);
+  items[1]!.version = 40;
+  press(w["ask.retry"], dialog());
+  await waitFor(() => expect(sent(2)).toHaveLength(2));
+  fireEvent.click(await dialog().findByRole("button", { name: w["ask.retry"] }));
+  await dialog().findByText(fill(t["transfer.done.one"], { new: BOB.name }));
+  expect(sent(2).map(({ ifMatch }) => ifMatch)).toEqual(['"2"', '"2"', '"40"']);
+});
+
+test("a platform that is down is retried three times in all, and after two items with no answer the rest isn't sent", async () => {
   await open();
   await openTransfer(...all);
   await choose("Bob");
   for (const n of [1, 2, 3]) instead[move(n)] = always(() => new TypeError("failed"));
   press(t["transfer.submit"], dialog());
   await dialog().findByText(t["transfer.unsure.title"]);
-  expect(names()).toEqual(all);
-  expect([1, 2, 3].flatMap(sent)).toHaveLength(6);
+  expect(names()).toEqual(all.slice(0, 2));
+  expect([1, 2, 3].map((n) => sent(n).length)).toEqual([4, 1, 0]);
+  instead = {};
+  press(w["ask.retry"], dialog());
+  await dialog().findByText(t["transfer.left"]);
+  expect(names()).toEqual(["Checklist"]);
 });
 
 test("T11: a new owner without an active account is refused once, the choice is cleared, and what had moved is said", async () => {

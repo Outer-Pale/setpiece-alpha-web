@@ -88,12 +88,15 @@ export function Owned({ blocked, ...props }: Props & { /** A change to the perso
     setOpen(true);
   };
 
-  // A transfer that ends can take what had the focus with it.
-  const wasPending = useRef(transfer.isPending);
+  // A transfer that ends, or the list read again after one, can take what had the focus with it.
+  const { isPending } = transfer;
+  const shown = list.length > 0;
+  const was = useRef({ isPending, shown });
   useEffect(() => {
-    if (wasPending.current && !transfer.isPending && !open && document.activeElement === document.body) heading.current?.focus();
-    wasPending.current = transfer.isPending;
-  }, [transfer.isPending, open]);
+    const took = (was.current.isPending && !isPending) || (was.current.shown && !shown);
+    if (took && transfer.status !== "idle" && !open && document.activeElement === document.body) heading.current?.focus();
+    was.current = { isPending, shown };
+  }, [isPending, shown, open, transfer.status]);
 
   return (
     <section aria-labelledby={`${ids}-heading`} className="flex flex-col items-start gap-3 border-t pt-4 text-sm">
@@ -241,7 +244,8 @@ function TransferForm(props: Props) {
     onStart();
     transfer.again();
   };
-  const count = (sent ?? round)?.items.length ?? items.length;
+  // Before another new owner is asked for, only what is left.
+  const count = round && choosing && !same ? left.length : ((sent ?? round)?.items.length ?? items.length);
   return (
     <>
       <DialogHeader>
@@ -268,6 +272,7 @@ function TransferForm(props: Props) {
             label={transferWords["transfer.search"]}
             field={field}
             setField={setField}
+            nameOf={(user) => labelOf(colleagues, user)}
             input={input}
             colleagues={active}
             loading={phase(members) === "loading"}

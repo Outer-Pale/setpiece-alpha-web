@@ -2,7 +2,7 @@ import { useId, type ReactNode, type RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { shareWords } from "@/messages/share-words";
 import { fill } from "@/messages/words";
-import { findColleagues, labelOf, type Colleagues } from "./colleagues";
+import { findColleagues, type Colleagues } from "./colleagues";
 
 // Finding one person by name (design/share-by-name.md, N1 to N6, N8 and N9), for the Share and Transfer dialogs.
 
@@ -17,6 +17,7 @@ export function PersonSearch({
   label,
   field,
   setField,
+  nameOf,
   input,
   colleagues,
   loading,
@@ -29,6 +30,8 @@ export function PersonSearch({
   label: string;
   field: Field;
   setField: (field: Field) => void;
+  /** What to call the person chosen, who may no longer be among those who can be found. */
+  nameOf: (user: string) => string;
   input: RefObject<HTMLInputElement | null>;
   /** Who can be found; undefined until the names have loaded, and when they can't be. */
   colleagues: Colleagues | undefined;
@@ -56,7 +59,7 @@ export function PersonSearch({
             ref={input}
             id={`${ids}-search`}
             autoComplete="off"
-            value={field.chosen === null ? field.text : labelOf(colleagues, field.chosen)}
+            value={field.chosen === null ? field.text : nameOf(field.chosen)}
             readOnly={readOnly}
             aria-invalid={unchosen || undefined}
             aria-describedby={`${ids}-hint ${ids}-error`}

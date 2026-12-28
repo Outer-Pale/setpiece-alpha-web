@@ -145,7 +145,7 @@ A dialog that moves the ticked items to one new owner. Finding the new owner wor
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
-| T1 | Start | The dialog opens | `transfer.heading.one` or `transfer.heading.many`, the field `transfer.search` | Type; `transfer.close` |
+| T1 | Start | The dialog opens | `transfer.heading.one` or `transfer.heading.many` (when another new owner is being chosen, only what is left counts), the field `transfer.search` | Type; `transfer.close` |
 | T2 | Can't be chosen | A result owns the items now, or is the admin | The row says `transfer.results.owner` or `transfer.results.you`, and can't be chosen | Choose someone else |
 | T3 | Names can't be loaded | As N7 | `share.names-failed.title`, `transfer.names-failed.body` | `ask.retry`; `transfer.close` |
 | T4 | Chosen | A person was chosen | `{new}` in the field, then `transfer.body`. This is the question: there is no second one | `transfer.submit`; `transfer.close` |
@@ -154,13 +154,13 @@ A dialog that moves the ticked items to one new owner. Finding the new owner wor
 | T7 | Some moved | At least one item has moved to `{new}` in this dialog, in any try, and at least one is left | `transfer.partial.title`, `transfer.left`, the name of each item whose answer says it didn't move, but T9's, and `transfer.left.note`. The new owner stays chosen | `transfer.retry`, which sends only the items left; `transfer.close` |
 | T8 | None moved | Nothing has moved to `{new}` in this dialog, in any try, and at least one item is left | `transfer.failed.title`, `transfer.left`, their names and `transfer.left.note`, and the contact line when a contact is set | As T7 |
 | T9 | Some already gone | An item's answer says it was deleted or is no longer theirs | `transfer.gone` and its name, after the words of T6, T7 or T8. It isn't counted as moved. When nothing has moved and none is left, `transfer.failed.title` and `transfer.gone` only | `transfer.close` |
-| T10 | Not known | At least one item has no answer that settles it: the transfer timed out, the connection was lost, or a server error doesn't say (every 5xx but `authz-unavailable`, and `idempotency-in-progress`). This comes before T6 to T9, which show only once every item has an answer; the reloaded list alone can't say whether an item moved or was deleted | `transfer.unsure.title`, `transfer.unsure.body` and the name of each item with no answer | `ask.retry`, which sends those items again to the same new owner. One that had already moved answers as moved; then T6, T7, T8 or T9 |
+| T10 | Not known | At least one item has no answer that settles it: the transfer timed out, the connection was lost, or a server error doesn't say (every 5xx but `authz-unavailable`, and `idempotency-in-progress`). This comes before T6 to T9, which show only once every item has an answer; the reloaded list alone can't say whether an item moved or was deleted | `transfer.unsure.title`, `transfer.unsure.body` and the name of each item with no answer | `ask.retry`, which sends those items again to the same new owner. One that had already moved answers as moved. An answer that says only how this try went (412, or `authz-unavailable`) leaves it here; after a 412 the next try goes with its present version. Then T6, T7, T8 or T9 |
 | T11 | New owner refused | The service says the new owner has no active account, so what is left doesn't move | `transfer.refused.title`, `transfer.refused.body`. When something had moved before that, T7's title and names come first. The choice is cleared | Choose someone else |
 | T12 | To yourself, refused | The service says the new owner is the admin. T2 normally stops it first | `transfer.self.title`, `transfer.self.body`. The choice is cleared | Choose someone else |
 
 An item that changed while the dialog was open isn't a conflict to settle: the admin never saw its contents, so `transfer.retry` sends it with its present version.
 
-Each item is its own request, one after another. A transfer that stops halfway leaves the item with nobody who can rename, share or delete it, still listed under `{person}` (`docs/designs/org-admin.md` in set-piece-project). The app can't tell which items those are, so `transfer.left` doesn't say `{person}` owns them, and `transfer.left.note` says why to finish.
+Each item is its own request, one after another. After two items in a row with no answer the rest isn't sent, and counts as left. Leaving the page doesn't stop a transfer, but its message is lost: the list, when the page is opened again, shows what is still theirs. A transfer that stops halfway leaves the item with nobody who can rename, share or delete it, still listed under `{person}` (`docs/designs/org-admin.md` in set-piece-project). The app can't tell which items those are, so `transfer.left` doesn't say `{person}` owns them, and `transfer.left.note` says why to finish.
 
 ## My profile
 
@@ -386,7 +386,7 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 | `transfer.self.title` | You can't transfer to yourself |
 | `transfer.self.body` | An admin can't take over what someone else owns. Choose a colleague. |
 
-`{done}` is how many have moved to `{new}` since the dialog opened, over every try, and `{count}` how many that is out of. Choosing a different new owner starts both again, with the items left. The words ending in `.one` are for 1.
+`{done}` is how many have moved to `{new}` since the dialog opened, over every try, and `{count}` how many that is out of. Choosing a different new owner starts both again, with the items left; choosing an earlier one again counts what had already moved to them. The words ending in `.one` are for 1.
 
 ## Words for My profile
 
