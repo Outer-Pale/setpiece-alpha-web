@@ -57,7 +57,7 @@ The heading is `org.heading`, with `people.heading` under it and the button `inv
 | Status | When | What it says |
 |---|---|---|
 | Active | They can sign in | `status.active` |
-| Invited | The invite is out and its link still works | `status.invited` |
+| Invited | They were invited and haven't joined, and no link they were sent has run out. Also when the email didn't go (I5) | `status.invited` |
 | Invite expired | The link ran out before they used it | `status.expired` |
 | Deactivated | An admin deactivated them | `status.deactivated` |
 
@@ -68,7 +68,7 @@ A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
 | I1 | Start | The dialog opens | `invite.heading`, `invite.body`, the three fields | Type; `invite.close` |
-| I2 | Not valid | A field is empty, or the email isn't one, before sending. Or the service answers 400 `validation-failed` for that field | Next to the field: `invite.first.required`, `invite.last.required`, `invite.email.required` or `invite.email.invalid` | Fix it |
+| I2 | Not valid | A field is empty, or the email isn't one, before sending. Or the service answers 400 `validation-failed` for that field | Next to the field: `invite.first.required`, `invite.last.required`, `invite.email.required` or `invite.email.invalid`. A name that was typed but refused: `invite.name.invalid` | Fix it |
 | I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again | Wait |
 | I4 | Sent | The invite is stored and the mail server took the email | `invite.done`, `invite.done.body`. The fields empty and the list reloads, showing them as Invited | Invite someone else; `invite.close` |
 | I5 | Stored, not sent | The person was added, but the mail server didn't take the email, or no email is set up | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. The list shows them as Invited | `ask.retry`, which sends it again |
@@ -88,21 +88,21 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 | Status | What it offers |
 |---|---|
 | Invited, Invite expired | `resend.submit`, `cancel.open` |
-| Active | `reset.open`, `admin.make.open` or `admin.remove.open`, `deactivate.open`, and What they own |
+| Active | `reset.open` (not on the admin's own page: My profile has Change password), `admin.make.open` or `admin.remove.open`, `deactivate.open`, and What they own |
 | Deactivated | `reactivate.open`, and What they own |
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
 | D1 | Loading | The person has not answered | `person.loading` | Wait |
 | D2 | Failed | The person can't be loaded | The catalogue row | `ask.retry`; `person.back` |
-| D3 | Not here | 404, on opening the page or on a change: the invite was cancelled, or the address is wrong | `person.gone.title`, `person.gone.body` in place of the page | `person.back` |
+| D3 | Not here | 404, on opening the page or on a change, or a 400 on opening it: the invite was cancelled, or the address is wrong | `person.gone.title`, `person.gone.body` in place of the page | `person.back` |
 | D4 | The only admin | The list shows no other active admin | `last-admin.note` in place of `admin.remove.open` and `deactivate.open` | Make someone else an admin |
 | D5 | Asking | A button ending in `.open` was pressed | The question in the table below | Its button; `ask.keep` |
 | D6 | In flight | The change was sent | `ask.busy` on the button, which can't fire again | Wait |
 | D7 | Done | The change worked | The done words in the table below | Carry on |
 | D8 | Refused, the only admin | The service refused because no admin would be left. Usually D4 comes first; this is two admins acting at once | `last-admin.title`, `last-admin.note` | Make someone else an admin |
 | D9 | Not finished | The change failed or timed out, `deadline-exceeded` included. Keycloak, the admin role and the record are changed one after another, so part of it may have happened | `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
-| D10 | Email not sent | The mail server didn't take a reset or an invite, or no email is set up | `email.failed.title`, `email.failed.body`, and the contact line when a contact is set | `ask.retry` |
+| D10 | Email not sent | The mail server didn't take a reset or an invite, or no email is set up | `email.failed.title`, `email.failed.body`, for an invite also `email.failed.resend`, and the contact line when a contact is set | `ask.retry` |
 | D11 | Already joined | An invite is sent again or cancelled after the person used it | `joined.title`, `joined.body`. The page reloads as Active | Carry on |
 
 | Change | The question | Its button | When it is done |
@@ -122,7 +122,7 @@ A deactivated person who tries to sign in sees `accountDisabledMessage` (`design
 
 ## What they own
 
-A section of the person page, for an active or deactivated person. Its heading is `own.heading`. It lists names and types and links to nothing.
+A section of the person page, for an active or deactivated person. Its heading is `own.heading`. On the admin's own page, `own.heading.self`, `own.note.self`, `own.none.self` and `transfer.body.self` take the place of the words without `.self`. It lists names and types and links to nothing.
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
@@ -143,10 +143,10 @@ A dialog that moves the ticked items to one new owner. Finding the new owner wor
 | T3 | Names can't be loaded | As N7 | `share.names-failed.title`, `transfer.names-failed.body` | `ask.retry`; `transfer.close` |
 | T4 | Chosen | A person was chosen | `{new}` in the field, then `transfer.body`. This is the question: there is no second one | `transfer.submit`; `transfer.close` |
 | T5 | Transferring | The transfer is in flight | `transfer.busy` on the button, which can't fire again. Closing the dialog doesn't stop it: What they own shows the result | Wait |
-| T6 | All moved | Every item moved | `transfer.done.one` or `transfer.done.many`, then `transfer.tell`. What they own reloads | `transfer.close` |
-| T7 | Some moved | At least one item moved and at least one is left | `transfer.partial.title`, `transfer.left` and the name of each item still in the reloaded list. The new owner stays chosen | `transfer.retry`, which sends only the items left; `transfer.close` |
-| T8 | None moved | Every item failed, and the reloaded list still has them all | `transfer.failed.title`, `transfer.left` and their names, and the contact line when a contact is set | As T7 |
-| T9 | Some already gone | An item that failed isn't in the reloaded list, and its answer says it was deleted or isn't theirs | `transfer.gone` and its name, after the words of T6, T7 or T8. It isn't counted as moved. When every item is gone, `transfer.failed.title` and `transfer.gone` only | `transfer.close` |
+| T6 | All moved | Items moved and none is left, after one try or several | `transfer.done.one` or `transfer.done.many`, then `transfer.tell`. What they own reloads | `transfer.close` |
+| T7 | Some moved | At least one item has moved to `{new}` in this dialog, in any try, and at least one is left | `transfer.partial.title`, `transfer.left` and the name of each item still in the reloaded list. The new owner stays chosen | `transfer.retry`, which sends only the items left; `transfer.close` |
+| T8 | None moved | Nothing has moved to `{new}` in this dialog, in any try, and the reloaded list still has at least one of the items | `transfer.failed.title`, `transfer.left` and their names, and the contact line when a contact is set | As T7 |
+| T9 | Some already gone | An item that failed isn't in the reloaded list, and its answer says it was deleted or isn't theirs | `transfer.gone` and its name, after the words of T6, T7 or T8. It isn't counted as moved. When nothing has moved and none is left, `transfer.failed.title` and `transfer.gone` only | `transfer.close` |
 | T10 | Not known | The transfer failed or timed out, and the list can't be reloaded | `transfer.unsure.title`, `transfer.unsure.body` and the name of each item with no answer. Never T7 or T8, which would be a guess | `ask.retry`, which loads the list again; then T6, T7, T8 or T9 |
 | T11 | New owner refused | The service says the new owner has no active account, so nothing in that request moved | `transfer.refused.title`, `transfer.refused.body`. The choice is cleared | Choose someone else |
 | T12 | To yourself, refused | The service says the new owner is the admin. T2 normally stops it first | `transfer.self.title`, `transfer.self.body`. The choice is cleared | Choose someone else |
@@ -222,7 +222,7 @@ Built by 3.8, with "Who can open it".
 | `people.nobody.title` | Nobody found for "{query}" |
 | `people.nobody.body` | Check the spelling. If they aren't here yet, invite them. |
 | `people.failed.title` | The list of people can't be loaded |
-| `people.failed.body` | Nobody has been removed. Try again in a few seconds. |
+| `people.failed.body` | There may be people here, even though none show. |
 | `status.active` | Active |
 | `status.invited` | Invited |
 | `status.expired` | Invite expired |
@@ -236,6 +236,7 @@ Built by 3.8, with "Who can open it".
 | `invite.email` | Email |
 | `invite.first.required` | Enter their first name. |
 | `invite.last.required` | Enter their last name. |
+| `invite.name.invalid` | This name can't be used. Make it shorter, or leave out symbols. |
 | `invite.email.required` | Enter their email address. |
 | `invite.email.invalid` | Enter a full email address, such as sam@example.com. |
 | `invite.submit` | Send invite |
@@ -276,6 +277,7 @@ Built by 3.9.
 | `change.failed.body` | Part of it may have happened. Try again to finish it: doing it twice does no harm. |
 | `email.failed.title` | The email didn't go |
 | `email.failed.body` | Nothing was sent to {email}. Try again in a few minutes. |
+| `email.failed.resend` | Their old link may have stopped working. |
 | `last-admin.title` | Your organisation needs an admin |
 | `last-admin.note` | This is the only admin. Make someone else an admin before you remove or deactivate this one. |
 | `joined.title` | {person} has already joined |
@@ -284,13 +286,13 @@ Built by 3.9.
 | `resend.done` | New invite sent to {email}. The old link no longer works. |
 | `cancel.open` | Cancel the invite |
 | `cancel.ask` | Cancel {person}'s invite? |
-| `cancel.body` | Their link stops working and they leave this list. You can invite them again later. |
+| `cancel.body` | Their link stops working and they are taken off the list of people. You can invite them again later. |
 | `cancel.submit` | Cancel the invite |
 | `cancel.done` | {person}'s invite is cancelled. |
 | `reset.open` | Send a password reset |
 | `reset.ask` | Email {person} a link to choose a new password? |
 | `reset.body` | It goes to {email}. Their old password works until they choose a new one. |
-| `reset.body.admin` | They still need the code from their phone to sign in. |
+| `reset.body.admin` | They still need two-step sign-in as well. |
 | `reset.submit` | Send the link |
 | `reset.done` | Password reset sent to {email}. |
 | `reset.no-email` | They have no email address, so a password reset can't be sent. |
@@ -330,11 +332,14 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 |---|---|
 | `own.heading` | What they own |
 | `own.loading` | Loading what they own |
+| `own.heading.self` | What you own |
 | `own.note` | You can transfer these to a colleague. You can't open the ones that aren't shared with you. |
+| `own.note.self` | You can transfer these to a colleague. |
 | `own.type.example` | Example |
 | `own.none` | They don't own anything. |
-| `own.failed.title` | What they own can't be loaded |
-| `own.failed.body` | They may still own things, even though none show here. |
+| `own.none.self` | You don't own anything. |
+| `own.failed.title` | This list can't be loaded |
+| `own.failed.body` | There may be items here, even though none show. |
 | `own.all` | Select all |
 | `own.choose` | Select at least one to transfer. |
 | `transfer.open` | Transfer |
@@ -345,11 +350,12 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 | `transfer.results.you` | You can't transfer to yourself |
 | `transfer.names-failed.body` | You can't choose a new owner until they load. Nothing has been transferred. |
 | `transfer.body` | {new} will be able to rename, share and delete what you transfer. {person} no longer will. Other people it is shared with keep their access. |
+| `transfer.body.self` | {new} will be able to rename, share and delete what you transfer. You no longer will. Other people it is shared with keep their access. |
 | `transfer.submit` | Transfer |
 | `transfer.busy` | Transferring |
 | `transfer.close` | Close |
 | `transfer.done.one` | {new} now owns 1 more item. |
-| `transfer.done.many` | {new} now owns {count} more items. |
+| `transfer.done.many` | {new} now owns {done} more items. |
 | `transfer.tell` | Setpiece doesn't tell them, so let them know. |
 | `transfer.partial.title` | {done} of {count} transferred to {new} |
 | `transfer.failed.title` | Nothing was transferred |
@@ -358,12 +364,12 @@ Built by 3.12. `{person}` owns the items now and `{new}` is the person chosen to
 | `transfer.retry` | Transfer what is left |
 | `transfer.unsure.title` | We can't tell what was transferred |
 | `transfer.unsure.body` | These may or may not have moved to {new}. Try again to check: |
-| `transfer.refused.title` | Not transferred to {new} |
+| `transfer.refused.title` | You can't transfer to {new} |
 | `transfer.refused.body` | They don't have an active account in your organisation. Choose someone else. |
 | `transfer.self.title` | You can't transfer to yourself |
 | `transfer.self.body` | An admin can't take over what someone else owns. Choose a colleague. |
 
-`{count}` is how many were ticked, and in `transfer.done.many` how many moved.
+`{done}` is how many have moved to `{new}` since the dialog opened, over every try, and `{count}` how many that is out of. Choosing a different new owner starts both again, with the items left. The words ending in `.one` are for 1.
 
 ## Words for My profile
 
@@ -425,13 +431,14 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 
 | Build | What must be true |
 |---|---|
-| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 to I8, so `invite.view` works. A cancelled invite leaves the list, and its email can be invited again. The invited person can sign in with their email. "Forgotten your password?" must not let someone in on a cancelled or expired invite |
+| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 to I8, so `invite.view` works. Its own code on send again and cancel for an invite already used (D11), and on send again for an email the mail server didn't take (D10). A cancelled invite leaves the list, and its email can be invited again. The invited person can sign in with their email. "Forgotten your password?" must not let someone in on a cancelled or expired invite |
 | 3.5 | Its own code for the only admin (D8). Deactivating signs the person out for good within about a minute: if the measured time is different, change `deactivate.body` and `deactivate.done`. Whether a deactivated admin stays an admin is 3.5's to settle: the words follow what the service says, on the page and in `reactivate.body.admin`. A deactivated admin never counts as the one admin left |
-| 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
+| 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu` |
-| 3.9 | The reset is a link by email, never a password the admin sees or types |
+| 3.4, 3.8, 3.11 | The lists of people and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
+| 3.9 | The reset is a link by email, never a password the admin sees or types. Its own code when the mail server didn't take it (D10) |
 | 3.10 | The helper passes Keycloak's `kc_action` on, and gives `kc_action_status` back to `/me` |
-| 3.11 | An answer for each item, so T7 to T10 can name them. A code each for T11 and T12. The old owner loses rename, share and delete; everyone else's access stays |
+| 3.11 | An answer for each item, so T7 to T10 can name them, also for an example with no link to its organisation: never a plain `forbidden` for that, which would show O2 to an admin. An item already moved to the same new owner answers as moved, so a repeat after a timeout isn't T9. A code each for T11 and T12. The old owner loses rename, share and delete; everyone else's access stays |
 
 ## What words can't fix
 
