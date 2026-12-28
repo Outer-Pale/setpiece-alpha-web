@@ -16,8 +16,7 @@ const form = (page: Page) => page.locator("#kc-register-form");
 
 function account() {
   const password = randomUUID();
-  const username = `invited-${randomUUID().slice(0, 8)}`;
-  return { username, password, "password-confirm": password, firstName: "Invited", lastName: "Person" };
+  return { password, "password-confirm": password, firstName: "Invited", lastName: "Person" };
 }
 
 async function expectOpens(page: Page, link: string): Promise<void> {
@@ -52,7 +51,7 @@ test("[3.3] an invited person goes from the email to a password to the app's hom
   const other = await context.newPage();
   await expectStopped(other, link, "used");
   await other.goto("/examples");
-  await submit(other, { username: person.username });
+  await submit(other, { username: email }); // the form has no username of its own (plan 3.4)
   await submit(other, { password: person.password });
   await other.waitForURL("/examples");
   await expect(other.getByTestId("person-name")).toHaveText("Invited Person");

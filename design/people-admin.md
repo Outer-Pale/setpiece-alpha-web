@@ -42,6 +42,8 @@ These apply to every page at `/organisation` and to every change made there.
 | O3 | Two-step needed | An admin whose session has no second step: they were made an admin after signing in, or haven't set it up. Its own code, so it is never O2 | `two-step.title`, `two-step.body` in place of the page | `two-step.submit`, which signs in again and comes back to this page |
 | O4 | Still refused | O3 again straight after `two-step.submit` | `two-step.stalled.title`, `two-step.stalled.body`, and the contact line when a contact is set. Never a loop | `two-step.submit` |
 
+O3 and O4 need the code that 3.6 gives a session with no second step, so 3.6 builds them; until then the app never meets them.
+
 ## People
 
 The heading is `org.heading`, with `people.heading` under it and the button `invite.open`. Active and invited people come first, then deactivated people, each in order of name. An invited person goes by the name the admin typed until they join and type their own.
@@ -49,7 +51,7 @@ The heading is `org.heading`, with `people.heading` under it and the button `inv
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
 | P1 | Loading | The list has not answered | `people.loading` | Wait |
-| P2 | List | The whole list answered | One row per person: `{person}`, their email under a name, their status, and `people.admin` for an admin. The admin's own row says `people.you`. An Invited or Invite expired row has the buttons `resend.submit` and `cancel.open`, named `resend.label` and `cancel.label` for a screen reader | Open an active or deactivated person; search; `invite.open` |
+| P2 | List | The whole list answered. One too long to read whole is P6 | One row per person: `{person}`, their email under a name, their status, and `people.admin` for an admin. The admin's own row says `people.you`. An Invited or Invite expired row has the buttons `resend.submit` and `cancel.open`, named `resend.label` and `cancel.label` for a screen reader. Those two hold the button's own words, so that someone who speaks to their computer can say what they see | Open an active or deactivated person; search; `invite.open` |
 | P3 | Only you | The list holds nobody but the admin | Their row, then `people.none` | `invite.open` |
 | P4 | Searching | Something is typed in `people.search`. Matching is as in `design/share-by-name.md`, "Finding people", in the browser | The matching rows. `people.results.one` or `people.results.many` for a screen reader | Open a person |
 | P5 | Nobody found | Nobody matches | `people.nobody.title`, `people.nobody.body` | Change the search |
@@ -75,17 +77,17 @@ A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.
 |---|---|---|---|---|
 | I1 | Start | The dialog opens | `invite.heading`, `invite.body`, the three fields | Type; `invite.close` |
 | I2 | Not valid | A field is empty, or the email isn't one, before sending. Or the service answers 400 `validation-failed` for that field | Next to the field: `invite.first.required`, `invite.last.required`, `invite.email.required` or `invite.email.invalid`. A name that was typed but refused: `invite.name.invalid` | Fix it |
-| I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again | Wait |
+| I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again, and the fields can't be changed | Wait |
 | I4 | Sent | The invite is stored and the mail server took the email | `invite.done`, `invite.done.body`. The fields empty and the list reloads, showing them as Invited | Invite someone else; `invite.close` |
-| I5 | Not sent | The mail server didn't take the email, or no email is set up. Nothing is stored | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. What was typed stays | `ask.retry`, which sends it again |
+| I5 | Not sent | The mail server didn't take the email, or no email is set up. Nothing is stored | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. What was typed stays | `ask.retry`, which sends it again. It goes once the fields say something else, here and in I10 and I11 |
 | I6 | Already here | The email belongs to an active person in the organisation | `invite.exists.title`, `invite.exists.body`. What was typed stays | `invite.view`; change the email |
 | I7 | Already invited | The email has an invite that still works. An expired one is replaced by the new one, as I4 | `invite.already.title`, `invite.already.body` | `invite.close`; change the email |
 | I8 | Deactivated | The email belongs to a deactivated person | `invite.deactivated.title`, `invite.deactivated.body` | `invite.view`; change the email |
 | I9 | Can't be used | The email belongs to an account outside the organisation. The words don't say so | `invite.taken.title`, `invite.taken.body`, and the contact line when a contact is set | Change the email |
 | I10 | Failed | Any other failure | The catalogue row. What was typed stays | `ask.retry`, when the answer allows a retry |
-| I11 | Timed out | `deadline-exceeded`: the invite may have gone | `invite.unsure`. The list reloads | `ask.retry`, which can't invite them twice |
+| I11 | Timed out | `deadline-exceeded`, or any other 504: the invite may have gone | `invite.unsure`. The list reloads | `ask.retry`, which can't invite them twice |
 
-`invite.view` opens that person's page.
+`invite.view` opens that person's page, so 3.9 adds it, with the links from People. An invite in flight goes on when the dialog is closed. If it then fails, the dialog opens again with what was typed; if it works, the page says I4's words.
 
 ## Person page
 
@@ -268,10 +270,10 @@ Built by 3.8, with "Who can open it". The `ask.*`, `change.*` and `email.failed.
 | `email.failed.body` | Nothing was sent to {email}. Try again in a few minutes. |
 | `email.failed.resend` | The last invite they were sent hasn't changed. |
 | `resend.submit` | Send the invite again |
-| `resend.label` | Send {person}'s invite again |
+| `resend.label` | Send the invite again to {person} |
 | `resend.done` | New invite sent to {email}. The old link no longer works. |
 | `cancel.open` | Cancel the invite |
-| `cancel.label` | Cancel {person}'s invite |
+| `cancel.label` | Cancel the invite for {person} |
 | `cancel.ask` | Cancel {person}'s invite? |
 | `cancel.body` | Their link stops working and they are taken off the list of people. You can invite them again later. |
 | `cancel.submit` | Cancel the invite |
@@ -445,7 +447,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 | 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
 | 3.5 | Its own code for the only admin (D8). Deactivating signs the person out for good within about a minute: if the measured time is different, change `deactivate.body` and `deactivate.done`. Whether a deactivated admin stays an admin is 3.5's to settle: the words follow what the service says, on the page and in `reactivate.body.admin`. A deactivated admin never counts as the one admin left |
 | 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
-| 3.8 | A way for the app to know the person is an admin, for `org.menu` |
+| 3.8 | A way for the app to know the person is an admin, for `org.menu`: `GET /v1/people/me` (3.2). A platform without it answers 404, and the item is left out |
 | 3.4, 3.8, 3.11 | The lists of people, of invites and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
 | 3.9 | The reset is a link by email, never a password the admin sees or types. Its own code when the mail server didn't take it (D10) |
 | 3.10 | The helper passes Keycloak's `kc_action` on, and gives `kc_action_status` back to `/me` |
@@ -455,7 +457,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 
 - **A lost phone.** No screen in the plan clears an admin's two-step sign-in, and a password reset doesn't (3.6). Today only the operator can, in Keycloak. An organisation with one admin should have a second.
 - **An admin can still reach an item in two steps,** by transferring it to a colleague who shares it back (`docs/designs/org-admin.md` in set-piece-project). The record of the transfer shows it.
-- **Two refusals on the join form are fixed in Keycloak, in English:** "The invitation has expired or is no longer valid.", when the invite is cancelled or runs out while the form is open, and "Email does not match the invitation", when the person changes the email.
+- **A refusal on the join form is fixed in Keycloak, in English:** "The invitation has expired or is no longer valid.", when the invite is cancelled or runs out while the form is open. Another, "Email does not match the invitation", can't be met by hand, because the email on the form can't be changed (3.4).
 - **An email that never arrives looks sent.** The app knows only that the mail server took it.
 
 ## Other files the builds change

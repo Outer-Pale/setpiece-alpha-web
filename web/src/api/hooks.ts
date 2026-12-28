@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery, type QueryClient, type UseMutationOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { api, call } from "./client";
 import { readEtag, type Etag, type WithEtag } from "./etag";
 import type { paths as PeoplePaths } from "./generated/people";
@@ -8,7 +8,7 @@ import { startAction, type Action } from "./idempotency";
 import { ApiError } from "./problem";
 import { isFinal } from "./retry";
 
-// Query and mutation hooks for sample's routes and the people service's list (AN-11: screens use only
+// Query and mutation hooks for sample's routes and the people service's (AN-11: screens use only
 // these). The option factories are exported to src/api's tests; screens use the hooks.
 
 type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
@@ -22,6 +22,10 @@ export type ChangedExample = Json<paths["/v1/examples/{id}"]["patch"]["responses
 export type Holder = Json<paths["/v1/examples/{id}/holders"]["get"]["responses"][200]>["items"][number];
 /** An active colleague; the name or the email can be missing. */
 export type Person = Json<PeoplePaths["/v1/people"]["get"]["responses"][200]>["items"][number];
+/** An invite nobody has used; `expired` when its link ran out first. */
+export type Invite = Json<PeoplePaths["/v1/people/invites"]["get"]["responses"][200]>["items"][number];
+export type SendInviteInput = Body<PeoplePaths["/v1/people/invites"]["post"]>;
+export type InviteInput = { id: string };
 export type CreateExampleInput = Body<paths["/v1/examples"]["post"]>;
 // A change carries the ETag of the read the person acted on (useExample's
 // `data.etag`), not whatever the cache holds when it is sent: a background
@@ -98,6 +102,20 @@ export const colleaguesQuery = () =>
   queryOptions<Whole<Person>, ApiError>({
     queryKey: ["people"],
     queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people", { params: { query }, signal }), { signal })),
+  });
+
+/** The organisation's unused invites, for its admins; anyone else is refused with `forbidden`. */
+export const invitesQuery = () =>
+  queryOptions<Whole<Invite>, ApiError>({
+    queryKey: ["invites"],
+    queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people/invites", { params: { query }, signal }), { signal })),
+  });
+
+/** Whether the person is an admin, for the menu only. A platform without the route answers 404. */
+export const adminQuery = () =>
+  queryOptions<{ admin: boolean }, ApiError>({
+    queryKey: ["admin"],
+    queryFn: async ({ signal }) => (await call(() => api.GET("/v1/people/me", { signal }), { signal })).data,
   });
 
 type ChangeOptions<Input, Result> = UseMutationOptions<Result, ApiError<Input>, Action<Input>>;
@@ -219,6 +237,43 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
 });
 
 /**
+ * Reads the people and the invites again. Someone may have joined since, so it is both. A change that worked waits for
+ * it, so that no row still offers the invite it replaced; one that failed doesn't, so that the person hears of it at once.
+ */
+const reloadPeople = (queryClient: QueryClient) =>
+  Promise.all(
+    [invitesQuery().queryKey, colleaguesQuery().queryKey].map(async (queryKey) => {
+      // A first load still running would be kept instead of read again, and it may have missed the change.
+      await queryClient.cancelQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+    }),
+  );
+
+// The answers have no name or email address, so nothing is taken from them.
+function inviteMutation<Input>(queryClient: QueryClient, send: (action: Action<Input>) => ReturnType<typeof call>): ChangeOptions<Input, void> {
+  return {
+    mutationFn: async (action) => void (await send(action)),
+    onSuccess: async () => void (await reloadPeople(queryClient)),
+    onError: () => void reloadPeople(queryClient),
+  };
+}
+
+export const sendInviteMutation = (queryClient: QueryClient) =>
+  inviteMutation<SendInviteInput>(queryClient, ({ input, key }) =>
+    call(() => api.POST("/v1/people/invites", { body: input, headers: { "idempotency-key": key } })),
+  );
+
+export const resendInviteMutation = (queryClient: QueryClient) =>
+  inviteMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
+    call(() => api.POST("/v1/people/invites/{id}/resend", { params: { path: { id } }, body: {}, headers: { "idempotency-key": key } })),
+  );
+
+export const cancelInviteMutation = (queryClient: QueryClient) =>
+  inviteMutation<InviteInput>(queryClient, ({ input: { id }, key }) =>
+    call(() => api.DELETE("/v1/people/invites/{id}", { params: { path: { id } }, headers: { "idempotency-key": key } })),
+  );
+
+/**
  * A change as a user action: `mutate(input)` starts an action with a new key and
  * is ignored while one is running (AF-25, A3); `retry()` repeats the last action
  * with the same key and ETag, for a failure that is not a conflict (after a
@@ -289,3 +344,30 @@ export const useUnshareExample = (
   onSuccess?: (result: WithEtag<ChangedExample>, input: UnshareExampleInput) => void,
   onFailure?: (error: ApiError<UnshareExampleInput>, input: UnshareExampleInput) => void,
 ) => useAction(unshareExampleMutation(useQueryClient()), onSuccess, onFailure);
+export const useInvites = () => useQuery(invitesQuery());
+/** `onSent` runs even when the page has gone by then; the other two don't. */
+export function useSendInvite(onSent: () => void, onSuccess: () => void, onFailure: (error: ApiError<SendInviteInput>) => void) {
+  const options = sendInviteMutation(useQueryClient());
+  return useAction<SendInviteInput, void>(
+    {
+      ...options,
+      onSuccess: (...sent) => {
+        onSent();
+        return options.onSuccess?.(...sent);
+      },
+    },
+    onSuccess,
+    onFailure,
+  );
+}
+export const useResendInvite = () => useAction(resendInviteMutation(useQueryClient()));
+export const useCancelInvite = () => useAction(cancelInviteMutation(useQueryClient()));
+/** True only once the platform has said so. */
+export const useIsAdmin = (): boolean => useQuery(adminQuery()).data?.admin === true;
+/** With `refused`, an admin route has just said the person isn't an admin, so the menu drops its item now. */
+export function useNotAdmin(refused: boolean): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (refused) queryClient.setQueryData(adminQuery().queryKey, { admin: false });
+  }, [refused, queryClient]);
+}

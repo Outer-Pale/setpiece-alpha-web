@@ -86,6 +86,10 @@ Shows, at `/me`, the person's name, email and person id, a copy button for the i
 | Email missing | (not in the spec's inventory) `/auth/me` returns `email` or `name` as `null` | The missing line is left out | As Default | T3-04 |
 | Copy failed | (not in the spec's inventory) The browser refused clipboard access | In `copy-status`: "Couldn't copy. Select the id and copy it yourself." | Select and copy by hand | T3-04 |
 
+## Organisation settings
+
+People and Invite, at `/organisation/people`, for admins: `design/people-admin.md` has the states and the words (plan 3.8).
+
 ## Signed out
 
 Shows, at `/signed-out`, outside the shell, that the person is signed out and a "Sign in again" link.

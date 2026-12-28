@@ -1,5 +1,5 @@
 // Adapted from satnaing/shadcn-admin@de00d9aecf83d50a2aba9770fdf25c4811b39281 (MIT): src/components/layout/nav-user.tsx.
-// The person menu from site-map.md: My profile, then Sign out (OP-433).
+// The person menu from site-map.md: My profile, Organisation settings for an admin (plan 3.8), then Sign out (OP-433).
 import { Link } from '@tanstack/react-router'
 import { ChevronsUpDown } from 'lucide-react'
 import {
@@ -14,12 +14,15 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { useIsAdmin } from '@/api'
+import { peopleWords } from '@/messages/people-words'
 import { words } from '@/messages/words'
 import { useSignOutAndLeave } from '@/session/sign-out'
 
 export function NavUser({ label }: { label: string }) {
   const { isMobile } = useSidebar()
   const signOut = useSignOutAndLeave()
+  const isAdmin = useIsAdmin()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -44,6 +47,11 @@ export function NavUser({ label }: { label: string }) {
             <DropdownMenuItem asChild>
               <Link to='/me'>{words['menu.profile']}</Link>
             </DropdownMenuItem>
+            {isAdmin && (
+              <DropdownMenuItem asChild>
+                <Link to='/organisation/people'>{peopleWords['org.menu']}</Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
               {words['action.sign-out']}
             </DropdownMenuItem>

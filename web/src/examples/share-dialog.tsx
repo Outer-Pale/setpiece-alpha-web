@@ -8,6 +8,7 @@ import { conflictWords } from "@/messages/conflict-words";
 import { ContactLine } from "@/messages/contact";
 import { shareWords } from "@/messages/share-words";
 import { fill, words } from "@/messages/words";
+import { off, phase } from "@/lib/busy";
 import { findColleagues, labelOf, toColleagues } from "./colleagues";
 import { ConflictNotice, inConflict, useReportFailure, type ChangeTracker } from "./conflict";
 import { DetailsLine } from "./problem-state";
@@ -29,19 +30,11 @@ const EMPTY: Field = { text: "", chosen: null };
 /** Rows shown for one search; more matches than this ask for more of the name (N4). */
 const MAX_RESULTS = 6;
 
-// A busy button keeps the focus and says it is disabled; `disabled` would drop a keyboard user out of the dialog.
-const off = (busy: boolean) => ({ "aria-disabled": busy || undefined, className: "aria-disabled:cursor-default aria-disabled:opacity-50" });
-
 /** N13: the service refuses the person, whoever that is by now. */
 const refusesPerson = (error: ApiError) => error.status === 400 && error.errors.some((e) => e.pointer === "/user");
 
 /** L11, L12: the colleague may or may not have lost access, which is all the flow's own words claim. */
 const unsettled = (error: ApiError) => error.code === "authz-unavailable" || error.code === "deadline-exceeded";
-
-type Query = { isError: boolean; isPending: boolean; isFetching: boolean };
-/** A failed read being read again is loading; a loaded one being read again keeps what it showed. */
-const phase = ({ isError, isPending, isFetching }: Query) =>
-  isPending || (isError && isFetching) ? "loading" : isError ? "failed" : "loaded";
 
 export function ShareDialog({
   example,

@@ -4,6 +4,7 @@ import { ApiError } from "../src/api/problem";
 import { catalogue, canRetry, messageFor } from "../src/messages/catalogue";
 import { conflictWords } from "../src/messages/conflict-words";
 import { passwordWords } from "../src/messages/password-words";
+import { peopleWords } from "../src/messages/people-words";
 import { shareWords } from "../src/messages/share-words";
 import { words } from "../src/messages/words";
 
@@ -48,6 +49,12 @@ test("password-words.ts equals the words table for My profile in design/people-a
   const rows = table("people-admin.md", "Words for My profile").filter(([key]) => key !== "Key");
   expect(rows.length).toBeGreaterThan(5);
   expect(passwordWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
+});
+
+test("people-words.ts equals the words table for People and Invite in design/people-admin.md", () => {
+  const rows = table("people-admin.md", "Words for People and Invite").filter(([key]) => key !== "Key");
+  expect(rows.length).toBeGreaterThan(5);
+  expect(peopleWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
 });
 
 const problem = (status: number, code: string, retryable = false) =>

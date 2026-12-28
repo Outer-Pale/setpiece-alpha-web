@@ -345,10 +345,10 @@ test("1.8 the Examples page in the shell, an organisation: one read, the loading
   expect(listReads()).toBe(1);
 });
 
-test("1.8 with an organisation, no extra call is made", async () => {
+test("1.8 with an organisation, no extra call is made but the menu's, whether the person is an admin (plan 3.8)", async () => {
   shell();
   await screen.findByText("the page");
-  expect(requests.filter((r) => r.url.includes("/api/"))).toHaveLength(0);
+  expect(requests.filter((r) => r.url.includes("/api/")).map((r) => new URL(r.url).pathname)).toEqual(["/api/v1/people/me"]);
 });
 
 test("1.8 Sign out from the page: a refused one shows its row, the next lands on /signed-out", async () => {
