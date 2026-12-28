@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { ApiError } from "../src/api/problem";
 import { catalogue, canRetry, messageFor } from "../src/messages/catalogue";
 import { conflictWords } from "../src/messages/conflict-words";
+import { passwordWords } from "../src/messages/password-words";
 import { shareWords } from "../src/messages/share-words";
 import { words } from "../src/messages/words";
 
@@ -41,6 +42,12 @@ test("share-words.ts equals the Words table in design/share-by-name.md", () => {
   const rows = table("share-by-name.md", "Words").filter(([key]) => key !== "Key");
   expect(rows.length).toBeGreaterThan(10);
   expect(shareWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
+});
+
+test("password-words.ts equals the words table for My profile in design/people-admin.md", () => {
+  const rows = table("people-admin.md", "Words for My profile").filter(([key]) => key !== "Key");
+  expect(rows.length).toBeGreaterThan(5);
+  expect(passwordWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
 });
 
 const problem = (status: number, code: string, retryable = false) =>

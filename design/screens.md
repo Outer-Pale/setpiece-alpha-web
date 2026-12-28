@@ -76,9 +76,9 @@ Shows, at `/examples/:id`, the example's name, version and the person's access, 
 
 A dialog on the detail page: find a colleague by name and share, with the list of who has access underneath, where access is removed. Its states and words are in `design/share-by-name.md` (plan 2.11).
 
-## Profile
+## My profile
 
-Shows, at `/me`, the person's name, email and person id, a copy button for the id, and Sign out (AF-06).
+Shows, at `/me`, the person's name, email and person id, a copy button for the id, Change password, and Sign out (AF-06). Change password's states and words are in `design/people-admin.md`, My profile (plan 3.10).
 
 | State | When | What the person sees | What they can do | Built by |
 |---|---|---|---|---|
@@ -159,11 +159,11 @@ Proposed by T3-05 (OP-434), because no other design file had words for these. T3
 | action.cancel | Cancel |
 | action.busy | Saving |
 | shell.account | Your account |
-| menu.profile | Profile |
+| menu.profile | My profile |
 | action.sign-out | Sign out |
 | action.sign-in-again | Sign in again |
 | signed-out.heading | You are signed out |
-| me.heading | Profile |
+| me.heading | My profile |
 | me.name | Name |
 | me.email | Email |
 | me.person-id | Person id |

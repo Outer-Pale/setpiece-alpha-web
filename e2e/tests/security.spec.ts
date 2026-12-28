@@ -34,7 +34,7 @@ test("[A9] [AN-01] after sign-in no token is in storage, cookies, globals or any
   // Visit pages that ask the helper something: who I am (/auth/me) and the list (/api).
   await expect(page.getByTestId("person-name")).toHaveText("Alice Example");
   await page.goto("/me");
-  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My profile", level: 1 })).toBeVisible();
   await page.goto("/examples");
   await expect(page.getByRole("heading", { name: "Examples", level: 1 })).toBeVisible();
 

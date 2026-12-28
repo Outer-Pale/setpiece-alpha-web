@@ -476,3 +476,43 @@ test("the callback's log line has no code or state, and no log line holds a toke
   expect(logged).not.toContain(l.state);
   expect(logged).not.toContain("eyJ");
 });
+
+// Change password (plan 3.10): Keycloak's own page, asked for with kc_action, and how it ended given back to the page.
+async function changePassword(kcAction: string, status: string | undefined) {
+  const res = await app.inject({ method: "GET", url: `/auth/login?return_to=/me%3Ftab%3Da&kc_action=${kcAction}` });
+  const location = new URL(String(res.headers.location));
+  const state = location.searchParams.get("state") ?? "";
+  grants.set("code-action", {
+    challenge: location.searchParams.get("code_challenge") ?? "",
+    redirectUri: `${ORIGIN}/auth/callback`,
+    claims: goodClaims(location.searchParams.get("nonce") ?? ""),
+  });
+  const back = await app.inject({
+    method: "GET",
+    url: `/auth/callback?state=${state}&code=code-action${status === undefined ? "" : `&kc_action_status=${encodeURIComponent(status)}`}`,
+    headers: { cookie: `${SIGN_IN_COOKIE}=${cookieValue(res, SIGN_IN_COOKIE)}` },
+  });
+  return { asked: location.searchParams.get("kc_action"), back };
+}
+
+test.each([
+  ["success", "/me?tab=a&kc_action_status=success"],
+  ["cancelled", "/me?tab=a&kc_action_status=cancelled"],
+  ["error", "/me?tab=a&kc_action_status=error"],
+  ["<script>&x=1", "/me?tab=a&kc_action_status=error"],
+  [undefined, "/me?tab=a"],
+])("change password: Keycloak's status %s goes back to the page", async (status, expected) => {
+  const { asked, back } = await changePassword("UPDATE_PASSWORD", status);
+  expect(asked).toBe("UPDATE_PASSWORD");
+  expect(back.statusCode).toBe(302);
+  expect(back.headers.location).toBe(expected);
+  expect(cookieValue(back, SESSION_COOKIE)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+});
+
+test("any other kc_action is a plain sign-in, and its status is not passed on", async () => {
+  for (const name of ["delete_account", "update_password", "UPDATE_PASSWORD&kc_action=delete_account"]) {
+    const { asked, back } = await changePassword(name, "success");
+    expect(asked, name).toBeNull();
+    expect(back.headers.location, name).toBe("/me?tab=a");
+  }
+});

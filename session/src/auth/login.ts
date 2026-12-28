@@ -13,6 +13,8 @@ export interface PendingSignIn {
   verifier: string;
   nonce: string;
   returnTo: string;
+  /** The Keycloak page the app asked for, when this is not a plain sign-in. */
+  action?: string;
   expiresAt: number;
 }
 
@@ -38,6 +40,9 @@ export function pendingSignIns(clock: () => number = Date.now) {
 }
 export type PendingSignIns = ReturnType<typeof pendingSignIns>;
 
+/** The Keycloak pages the app may open through /auth/login?kc_action= (plan 3.10). Any other name is a plain sign-in. */
+const ACTIONS: readonly unknown[] = ["UPDATE_PASSWORD"];
+
 const random = () => randomBytes(32).toString("base64url");
 
 /**
@@ -56,7 +61,10 @@ export function safeReturnTo(value: unknown, origin: string): string {
   return url.pathname + url.search + url.hash;
 }
 
-/** GET /auth/login?return_to=<path>: starts the code flow with PKCE S256, state and nonce. */
+/**
+ * GET /auth/login?return_to=<path>[&kc_action=UPDATE_PASSWORD]: starts the code flow with PKCE S256, state and nonce.
+ * With kc_action, Keycloak shows that page before it sends the browser back.
+ */
 export function loginRoute(app: FastifyInstance, context: RouteContext, pending: PendingSignIns): void {
   const { publicUrl, origin, clientId } = context.settings;
   const authorize = `${publicUrl}/realms/setpiece/protocol/openid-connect/auth`;
@@ -64,8 +72,10 @@ export function loginRoute(app: FastifyInstance, context: RouteContext, pending:
     const state = random();
     const verifier = random();
     const nonce = random();
-    const returnTo = safeReturnTo((request.query as Record<string, unknown>).return_to, origin);
-    pending.add(state, { verifier, nonce, returnTo });
+    const asked = request.query as Record<string, unknown>;
+    const returnTo = safeReturnTo(asked.return_to, origin);
+    const action = ACTIONS.includes(asked.kc_action) ? { action: asked.kc_action as string } : {};
+    pending.add(state, { verifier, nonce, returnTo, ...action });
     const query = new URLSearchParams({
       response_type: "code",
       client_id: clientId,
@@ -75,6 +85,7 @@ export function loginRoute(app: FastifyInstance, context: RouteContext, pending:
       nonce,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
+      ...(action.action === undefined ? {} : { kc_action: action.action }),
     });
     // Keep the browser's other sign-ins in flight, so a second tab doesn't break the first (OP-455).
     setSignInCookie(reply, [state, ...signInStates(request)], SIGN_IN_TTL_MS / 1000);

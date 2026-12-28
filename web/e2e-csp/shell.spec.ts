@@ -36,9 +36,9 @@ test("the shell renders under script-src 'self' with no CSP violation", async ({
 
   expect(violations, "before the person menu opens").toEqual([]);
   await page.getByTestId("person-name").click();
-  await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "My profile" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Profile" }).click();
+  await page.getByRole("menuitem", { name: "My profile" }).click();
   await expect(page).toHaveURL(/\/me$/);
 
   await page.goto("/examples/abc");

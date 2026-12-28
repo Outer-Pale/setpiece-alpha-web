@@ -1,5 +1,5 @@
 // Adapted from satnaing/shadcn-admin@de00d9aecf83d50a2aba9770fdf25c4811b39281 (MIT): src/components/layout/nav-user.tsx.
-// The person menu from site-map.md: Profile, then Sign out (OP-433).
+// The person menu from site-map.md: My profile, then Sign out (OP-433).
 import { Link } from '@tanstack/react-router'
 import { ChevronsUpDown } from 'lucide-react'
 import {
