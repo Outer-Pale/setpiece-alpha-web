@@ -2,7 +2,7 @@
 
 The words and states of Organisation settings (People, Invite, the person page, What they own, Transfer), My profile's Change password, and two-step sign-in (People and access plan, 3.7; built by 3.4, 3.6, 3.8, 3.9, 3.10 and 3.12). Behaviour and words only, no looks. **Proposed: Harry has not approved these words yet.** Change them here first; the build that uses a Words table adds it to `web/test/messages.test.ts`, so the app follows it.
 
-Written before the services behind these screens. "What the words rely on" lists what each must do for the words to be true: if a build finds one false, change the words here.
+Written before the services behind these screens, some of which are built now. "What the words rely on" lists what each must do for the words to be true: if a build finds one false, change the words here.
 
 ## What it does
 
@@ -108,6 +108,7 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 | D8 | Refused, the only admin | The service refused because no admin would be left. Usually D4 comes first; this is two admins acting at once | `last-admin.title`, `last-admin.note` | Make someone else an admin |
 | D9 | Not finished | The change failed or timed out, `deadline-exceeded` included. Keycloak, the admin role and the record are changed one after another, so part of it may have happened | `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
 | D10 | Email not sent | The mail server didn't take a reset, or no email is set up | `email.failed.title`, `email.failed.body`, and the contact line when a contact is set | `ask.retry` |
+| D11 | Changed meanwhile | 409 `member-deactivated` on a reset or on Make admin, or 409 `no-email` on a reset: the page was out of date, and nothing was done. Not D9 | The question closes and the page loads again, with the buttons for how the person is now, or `reset.no-email` | Carry on |
 
 | Change | The question | Its button | When it is done |
 |---|---|---|---|
@@ -447,7 +448,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 | Build | What must be true |
 |---|---|
 | 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
-| 3.5 | Built (`docs/designs/org-admin.md`, "Admins and accounts", in set-piece-project). The only admin is 409 `last-admin` (D8), and an email that wasn't taken is 503 `email-not-sent` (D10). Someone another admin has just deactivated is 409 `member-deactivated` on a reset or on Make admin, and no address is 409 `no-email`: reload the page for both. Deactivating signs the person out for good, and what they have open worked for 64 seconds when measured (65 is the most), so "about a minute" stands. A deactivated admin stops being an admin, and isn't one when reactivated |
+| 3.5 | Built (`docs/designs/org-admin.md`, "Admins and accounts", in set-piece-project). The only admin is 409 `last-admin` (D8), and an email that wasn't taken is 503 `email-not-sent` (D10). Someone another admin has just deactivated is 409 `member-deactivated` on a reset or on Make admin, and no address is 409 `no-email` (both D11). Deactivating signs the person out for good, and what they have open worked for 64 seconds when measured (65 is the most), so "about a minute" stands. A deactivated admin stops being an admin, and isn't one when reactivated |
 | 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu` |
 | 3.4, 3.8, 3.11 | The lists of people, of invites and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
