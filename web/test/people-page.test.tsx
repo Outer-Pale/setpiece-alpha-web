@@ -324,7 +324,9 @@ test("leaving the page while an invite is in flight doesn't open the dialog on t
   once("send", working.answer);
   await invitePerson("Zoe", "Last", "zoe@example.test");
   cleanup();
+  expect(sessionStorage.length).toBe(1);
   working.go();
+  await waitFor(() => expect(sessionStorage.length).toBe(0));
   open();
   await row(BOB.name);
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -397,6 +399,28 @@ test("what was typed survives a sign-in round trip", async () => {
   await waitFor(() => expect(navigation.assign).toHaveBeenCalledWith("/auth/login?return_to=%2Forganisation%2Fpeople"));
   cleanup();
   open();
+  expect((dialog().getByLabelText(w["invite.email"]) as HTMLInputElement).value).toBe("zoe@example.test");
+});
+
+test("what was typed survives a second 401 straight after signing in, which takes the page away", async () => {
+  const shell = () => {
+    cleanup();
+    resetForTests();
+    open(true);
+  };
+  once("send", () => problem(401, "unauthenticated"), () => problem(401, "unauthenticated"));
+  open(true);
+  await row(BOB.name);
+  press(w["invite.open"]);
+  await invitePerson("Zoe", "Last", "zoe@example.test");
+  await waitFor(() => expect(navigation.assign).toHaveBeenCalledTimes(1));
+  shell();
+  await screen.findByRole("dialog");
+  press(w["invite.submit"], dialog());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(navigation.assign).toHaveBeenCalledTimes(1);
+  shell();
+  await screen.findByRole("dialog");
   expect((dialog().getByLabelText(w["invite.email"]) as HTMLInputElement).value).toBe("zoe@example.test");
 });
 

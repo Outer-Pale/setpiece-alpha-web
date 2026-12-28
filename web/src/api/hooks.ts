@@ -345,8 +345,21 @@ export const useUnshareExample = (
   onFailure?: (error: ApiError<UnshareExampleInput>, input: UnshareExampleInput) => void,
 ) => useAction(unshareExampleMutation(useQueryClient()), onSuccess, onFailure);
 export const useInvites = () => useQuery(invitesQuery());
-export const useSendInvite = (onSuccess?: () => void, onFailure?: (error: ApiError<SendInviteInput>, input: SendInviteInput) => void) =>
-  useAction(sendInviteMutation(useQueryClient()), onSuccess, onFailure);
+/** `onSent` runs even when the page has gone by then; the other two don't. */
+export function useSendInvite(onSent: () => void, onSuccess: () => void, onFailure: (error: ApiError<SendInviteInput>) => void) {
+  const options = sendInviteMutation(useQueryClient());
+  return useAction<SendInviteInput, void>(
+    {
+      ...options,
+      onSuccess: (...sent) => {
+        onSent();
+        return options.onSuccess?.(...sent);
+      },
+    },
+    onSuccess,
+    onFailure,
+  );
+}
 export const useResendInvite = () => useAction(resendInviteMutation(useQueryClient()));
 export const useCancelInvite = () => useAction(cancelInviteMutation(useQueryClient()));
 /** True only once the platform has said so. */

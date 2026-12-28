@@ -8,7 +8,7 @@ import { off, phase } from "@/lib/busy";
 import { peopleWords } from "@/messages/people-words";
 import { fill, words } from "@/messages/words";
 import { PageHeading } from "@/shell/page-heading";
-import { InviteDialog, InviteResult, useInvite } from "./invite-dialog";
+import { InviteDialog, InviteSent, useInvite } from "./invite-dialog";
 import { Notice } from "./notice";
 
 // Organisation settings, People (design/people-admin.md; the ids in the comments are its states): everyone in the
@@ -49,7 +49,7 @@ export function PeoplePage() {
       <InviteDialog invite={invite} busy={busy} onStart={clear} />
       <div>
         {/* It went after the dialog was closed. Always rendered, so a screen reader announces it (OP-444). */}
-        <div role="status">{!invite.open && invite.send.status === "success" && <InviteResult send={invite.send} />}</div>
+        <div role="status">{!invite.open && <InviteSent send={invite.send} />}</div>
         <InviteChange about={about} change={about?.change === "cancel" ? cancel : resend} />
       </div>
       <People

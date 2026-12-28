@@ -49,12 +49,16 @@ export function useInvite() {
     setTyped(EMPTY);
     clearDraft(DRAFT);
   };
-  const send = useSendInvite(empty, (error, input) => {
-    type(input);
-    setErrors(refusedFields(error));
-    // Closed while it was in flight: a failure must not go unseen.
-    setOpen(true);
-  });
+  // The draft goes only once the invite has: a sign-in, or leaving the page, can come while it is in flight.
+  const send = useSendInvite(
+    () => clearDraft(DRAFT),
+    empty,
+    (error) => {
+      setErrors(refusedFields(error));
+      // Closed while it was in flight: a failure must not go unseen.
+      setOpen(true);
+    },
+  );
   return { typed, type, empty, open, setOpen, errors, setErrors, send };
 }
 
@@ -117,8 +121,6 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
     setErrors(wrong);
     if (Object.keys(wrong).length) return focusFirst(wrong);
     onStart();
-    // Kept only for a sign-in round trip; a failure puts it back. An invite that went must not open the dialog again.
-    clearDraft(DRAFT);
     send.mutate(input);
   };
 
@@ -132,7 +134,11 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
       }}
     >
       <div ref={message} tabIndex={-1} className="outline-none">
-        <InviteResult
+        {/* Always rendered, so a screen reader announces it (OP-444). */}
+        <div role="status">
+          <InviteSent send={send} />
+        </div>
+        <InviteFailed
           send={send}
           onRetry={
             unchanged
@@ -194,16 +200,20 @@ const REFUSED = {
   "email-unavailable": "invite.taken",
 } as const;
 
-/** How the last invite ended (I4 to I11). */
-export function InviteResult({ send: { status, error, input }, onRetry }: { send: Pick<Invite["send"], "status" | "error" | "input">; onRetry?: (() => void) | undefined }) {
+/** The last invite went (I4). */
+export function InviteSent({ send: { status, input } }: { send: Invite["send"] }) {
+  if (status !== "success") return null;
+  return (
+    <div className="text-sm">
+      <p className="font-medium wrap-anywhere">{fill(peopleWords["invite.done"], { email: input?.email ?? "" })}</p>
+      <p>{peopleWords["invite.done.body"]}</p>
+    </div>
+  );
+}
+
+/** Or it didn't, or may not have (I5 to I11). */
+function InviteFailed({ send: { error, input }, onRetry }: { send: Invite["send"]; onRetry: (() => void) | undefined }) {
   const email = input?.email ?? "";
-  if (status === "success")
-    return (
-      <div className="text-sm">
-        <p className="font-medium wrap-anywhere">{fill(peopleWords["invite.done"], { email })}</p>
-        <p>{peopleWords["invite.done.body"]}</p>
-      </div>
-    );
   if (!error || Object.keys(refusedFields(error)).length) return null;
   const again = onRetry && { onRetry };
   if (error.code === "email-not-sent")
