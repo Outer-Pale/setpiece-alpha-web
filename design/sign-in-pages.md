@@ -1,6 +1,6 @@
 # Sign-in pages and the reset email
 
-The words on the pages Keycloak serves (sign in, forgotten password, new password, expired links and errors) and in its reset email (People and access plan, 1.7). **Harry approved them on 26 Dec 2026.** Change them here first; plan 1.10's Keycloak theme in set-piece-project copies them. The words for "Your account isn't set up" and the app's own errors are in `design/message-catalogue.md`.
+The words on the pages Keycloak serves (sign in, forgotten password, new password, expired links and errors) and in its reset email (People and access plan, 1.7). **Harry approved them on 26 Dec 2026.** Change them here first; plan 1.10's Keycloak theme in set-piece-project copies them. The words for "Your account isn't set up" and the app's own errors are in `design/message-catalogue.md`. The words for two-step sign-in, invites and an admin's reset email are in `design/people-admin.md`, and Harry has not approved those yet.
 
 The pages and states below were read off Keycloak 26.8.2, the platform's version, running the platform's realm with password reset turned on and a test mail server. A theme built from the tables below was then run through every state except Timed out, which was not reproduced.
 
