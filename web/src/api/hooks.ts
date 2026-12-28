@@ -113,7 +113,7 @@ export const colleaguesQuery = () =>
  * Not again when the person comes back to the tab, once an admin route has refused them: the page would show itself for a
  * moment, then the refusal again (plan 3.6). Opening the page again asks afresh.
  */
-const NOT_ONCE_FINAL = {
+export const NOT_ONCE_FINAL = {
   refetchOnWindowFocus: (query: { state: { error: ApiError | null } }) => !isFinal(query.state.error),
   refetchOnReconnect: (query: { state: { error: ApiError | null } }) => !isFinal(query.state.error),
 };

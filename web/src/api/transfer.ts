@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { api, call } from "./client";
 import { etagOfListed } from "./etag";
 import type { paths } from "./generated/sample";
-import { exampleKeys, readAll, type Json } from "./hooks";
+import { exampleKeys, NOT_ONCE_FINAL, readAll, type Json } from "./hooks";
 import { newIdempotencyKey } from "./idempotency";
 import { ApiError } from "./problem";
 import { shouldRetry } from "./retry";
@@ -26,6 +26,7 @@ const ownedQuery = (person: string) =>
       // An item whose transfer stopped can come twice; the later copy has the newer version.
       return [...new Map(items.map((item) => [item.id, item])).values()].sort((a, b) => a.name.localeCompare(b.name));
     },
+    ...NOT_ONCE_FINAL,
   });
 
 export type TransferItem = OwnedItem & {

@@ -515,23 +515,26 @@ test("a person who can't be read again doesn't take an open transfer away", asyn
   await dialog().findByText(fill(t["transfer.done.one"], { new: BOB.name }));
 });
 
-test("O2: the list or a transfer refused because they are no longer an admin takes the page", async () => {
+test.each([
+  ["O2", "forbidden", w["org.refused.title"]],
+  ["O3", "two-step-needed", w["two-step.title"]],
+])("%s: the list or a transfer refused with %s takes the page", async (_state, code, title) => {
   await open();
   await openTransfer(...all);
   await choose("Bob");
-  instead[move(2)] = [() => problem(403, "forbidden")];
+  instead[move(2)] = [() => problem(403, code)];
   press(t["transfer.submit"], dialog());
-  await screen.findByRole("heading", { level: 1, name: w["org.refused.title"] });
+  await screen.findByRole("heading", { level: 1, name: title });
   expect(sent(3)).toHaveLength(0);
   cleanup();
-  instead = { [LIST]: [() => problem(403, "forbidden")] };
+  instead = { [LIST]: [() => problem(403, code)] };
   history.replaceState(null, "", `/organisation/people/${SAM.id}`);
   render(
     <QueryClientProvider client={createQueryClient({ retryDelay: () => 0, onError: onApiError })}>
       <PersonPage id={SAM.id} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { level: 1, name: w["org.refused.title"] });
+  await screen.findByRole("heading", { level: 1, name: title });
 });
 
 test("a session that ended during a transfer sends them to sign in, and no more items are sent", async () => {
