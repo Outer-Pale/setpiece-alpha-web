@@ -47,9 +47,11 @@ export function PeoplePage() {
       <PageHeading>{peopleWords["org.heading"]}</PageHeading>
       <h2 className="font-medium">{peopleWords["people.heading"]}</h2>
       <InviteDialog invite={invite} busy={busy} onStart={clear} />
-      {/* It went after the dialog was closed. */}
-      {!invite.open && invite.send.status === "success" && <InviteResult send={invite.send} />}
-      <InviteChange about={about} change={about?.change === "cancel" ? cancel : resend} />
+      <div>
+        {/* It went after the dialog was closed. Always rendered, so a screen reader announces it (OP-444). */}
+        <div role="status">{!invite.open && invite.send.status === "success" && <InviteResult send={invite.send} />}</div>
+        <InviteChange about={about} change={about?.change === "cancel" ? cancel : resend} />
+      </div>
       <People
         people={people}
         invites={invites}

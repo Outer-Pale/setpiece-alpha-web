@@ -77,9 +77,9 @@ A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.
 |---|---|---|---|---|
 | I1 | Start | The dialog opens | `invite.heading`, `invite.body`, the three fields | Type; `invite.close` |
 | I2 | Not valid | A field is empty, or the email isn't one, before sending. Or the service answers 400 `validation-failed` for that field | Next to the field: `invite.first.required`, `invite.last.required`, `invite.email.required` or `invite.email.invalid`. A name that was typed but refused: `invite.name.invalid` | Fix it |
-| I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again | Wait |
+| I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again, and the fields can't be changed | Wait |
 | I4 | Sent | The invite is stored and the mail server took the email | `invite.done`, `invite.done.body`. The fields empty and the list reloads, showing them as Invited | Invite someone else; `invite.close` |
-| I5 | Not sent | The mail server didn't take the email, or no email is set up. Nothing is stored | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. What was typed stays | `ask.retry`, which sends it again |
+| I5 | Not sent | The mail server didn't take the email, or no email is set up. Nothing is stored | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. What was typed stays | `ask.retry`, which sends it again. It goes once the fields say something else, here and in I10 and I11 |
 | I6 | Already here | The email belongs to an active person in the organisation | `invite.exists.title`, `invite.exists.body`. What was typed stays | `invite.view`; change the email |
 | I7 | Already invited | The email has an invite that still works. An expired one is replaced by the new one, as I4 | `invite.already.title`, `invite.already.body` | `invite.close`; change the email |
 | I8 | Deactivated | The email belongs to a deactivated person | `invite.deactivated.title`, `invite.deactivated.body` | `invite.view`; change the email |

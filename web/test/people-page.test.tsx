@@ -202,6 +202,7 @@ test("O2: someone who isn't an admin gets the refusal in place of the page, once
   expect(screen.queryByRole("button", { name: w["invite.open"] })).toBeNull();
   expect(screen.getByRole("link", { name: words["action.to-list"] })).toBeTruthy();
   expect(calls("invites")).toHaveLength(1);
+  expect(document.activeElement!.getAttribute("role")).toBe("alert");
   openMenu();
   await screen.findByRole("menuitem", { name: words["menu.profile"] });
   expect(screen.queryByRole("menuitem", { name: w["org.menu"] })).toBeNull();
@@ -212,8 +213,12 @@ test("O2: an admin removed while the page is open meets it on the next change", 
   open();
   await row("Zoe Last");
   once("resend", () => problem(403, "forbidden"));
-  press(fill(w["resend.label"], { person: "Zoe Last" }));
-  await screen.findByRole("heading", { name: w["org.refused.title"] });
+  const again = screen.getByRole("button", { name: fill(w["resend.label"], { person: "Zoe Last" }) });
+  again.focus();
+  fireEvent.click(again);
+  const heading = await screen.findByRole("heading", { name: w["org.refused.title"] });
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement!.contains(heading) || heading.contains(document.activeElement)).toBe(true);
 });
 
 test.each([
@@ -294,6 +299,50 @@ test("I5: when the email didn't go it is tried once, what was typed stays, and T
   expect(new Set(keys("send")).size).toBe(1);
 });
 
+test("I3, I5: the fields can't change while an invite is in flight, and Try again goes once they say something else", async () => {
+  await openInvite();
+  const failing = held(() => problem(503, "email-not-sent", true));
+  once("send", failing.answer);
+  await invitePerson("Zoe", "Last", "zoe@example.test");
+  const email = dialog().getByLabelText(w["invite.email"]) as HTMLInputElement;
+  await waitFor(() => expect(email.readOnly).toBe(true));
+  failing.go();
+  await dialog().findByText(w["invite.unsent.title"]);
+  expect(email.readOnly).toBe(false);
+  expect(dialog().getByRole("button", { name: w["ask.retry"] })).toBeTruthy();
+  typeIn(w["invite.email"], "yan@example.test");
+  expect(dialog().queryByRole("button", { name: w["ask.retry"] })).toBeNull();
+  typeIn(w["invite.email"], "zoe@example.test");
+  press(w["ask.retry"], dialog());
+  await dialog().findByText(fill(w["invite.done"], { email: "zoe@example.test" }));
+  expect(new Set(keys("send")).size).toBe(1);
+});
+
+test("leaving the page while an invite is in flight doesn't open the dialog on the way back", async () => {
+  await openInvite();
+  const working = held(() => json(201, {}));
+  once("send", working.answer);
+  await invitePerson("Zoe", "Last", "zoe@example.test");
+  cleanup();
+  working.go();
+  open();
+  await row(BOB.name);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a field refused after the dialog was closed has the focus when it opens again, and what was typed is kept", async () => {
+  await openInvite();
+  const failing = held(() => problem(400, "validation-failed", false, { errors: [{ pointer: "/lastName", detail: "no", code: "pattern" }] }));
+  once("send", failing.answer);
+  await invitePerson("Zoe", "L<st", "zoe@example.test");
+  press(w["invite.close"], dialog());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: w["invite.open"] })));
+  failing.go();
+  await screen.findByRole("dialog");
+  await waitFor(() => expect(document.activeElement).toBe(dialog().getByLabelText(w["invite.last"])));
+  expect(sessionStorage.length).toBe(1);
+});
+
 test.each([
   ["I6", "already-member", "invite.exists"],
   ["I7", "already-invited", "invite.already"],
@@ -334,8 +383,10 @@ test("an invite that fails after the dialog was closed opens it again, with what
   once("send", working.answer);
   press(w["ask.retry"], dialog());
   press(w["invite.close"], dialog());
+  const region = document.querySelector("[role=status]:empty")!;
+  expect(region).not.toBeNull();
   working.go();
-  await screen.findByText(fill(w["invite.done"], { email: "zoe@example.test" }));
+  expect((await screen.findByText(fill(w["invite.done"], { email: "zoe@example.test" }))).closest("[role=status]")).toBe(region);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -357,6 +408,7 @@ test("P8: send again answers above the list, and the row then holds the new invi
   await screen.findByRole("button", { name: again });
   press(again);
   const done = await screen.findByText(fill(w["resend.done"], { email: "zoe@example.test" }));
+  expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement!.contains(done)).toBe(true);
   expect((await row("Zoe Last")).textContent).toContain(w["status.invited"]);
   press(again);
@@ -400,6 +452,19 @@ test("one change at a time: while one is in flight no other button fires", async
   await waitFor(() => expect(screen.queryByRole("button", { name: w["ask.busy"] })).toBeNull());
   expect(calls("resend")).toHaveLength(1);
   expect(calls("send")).toHaveLength(0);
+});
+
+test("P8: a send again isn't done until the list has been read again", async () => {
+  invites = [newInvite("Zoe", "Last", "zoe@example.test")];
+  open();
+  await row("Zoe Last");
+  const reading = held(() => json(200, { items: invites }));
+  once("invites", reading.answer);
+  press(fill(w["resend.label"], { person: "Zoe Last" }));
+  await waitFor(() => expect(calls("invites")).toHaveLength(2));
+  expect(screen.queryByText(fill(w["resend.done"], { email: "zoe@example.test" }))).toBeNull();
+  reading.go();
+  await screen.findByText(fill(w["resend.done"], { email: "zoe@example.test" }));
 });
 
 test("P9: the email didn't go, so the last invite still stands; Try again has the same key", async () => {

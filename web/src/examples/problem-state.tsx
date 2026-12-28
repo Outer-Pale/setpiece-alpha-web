@@ -11,7 +11,7 @@ import { fill, words } from "@/messages/words";
 // allows it (design/message-catalogue.md, "How to read it"). A go-back row links
 // back to the list (design/screens.md, System states: 403, 404), and Try again
 // waits out a Retry-After (Kong's 429; OP-435).
-export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
+export function ProblemState({ error, onRetry }: { error: ApiError; onRetry?: (() => void) | undefined }) {
   const message = messageFor(error);
   const waiting = useWaiting(error);
   return (
@@ -20,7 +20,7 @@ export function ProblemState({ error, onRetry }: { error: ApiError; onRetry: () 
       <p>{message.body}</p>
       <ContactLine message={message} />
       <DetailsLine error={error} />
-      {canRetry(error) && (
+      {onRetry && canRetry(error) && (
         <Button className="self-start" variant="outline" disabled={waiting} onClick={onRetry}>
           {words["action.retry"]}
         </Button>

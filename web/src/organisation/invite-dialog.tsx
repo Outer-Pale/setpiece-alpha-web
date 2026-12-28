@@ -49,7 +49,8 @@ export function useInvite() {
     setTyped(EMPTY);
     clearDraft(DRAFT);
   };
-  const send = useSendInvite(empty, (error) => {
+  const send = useSendInvite(empty, (error, input) => {
+    type(input);
     setErrors(refusedFields(error));
     // Closed while it was in flight: a failure must not go unseen.
     setOpen(true);
@@ -67,8 +68,7 @@ export function InviteDialog({ invite, busy, onStart }: { invite: Invite; busy: 
       onOpenChange={(next) => {
         setErrors({});
         // An invite in flight goes on, and shows as busy if the dialog is opened again.
-        if (send.isPending) clearDraft(DRAFT);
-        else {
+        if (!send.isPending) {
           send.reset();
           empty();
         }
@@ -96,7 +96,8 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
   const focusFirst = (wrong: Errors) => inputs.current[FIELDS.find((field) => wrong[field])!]?.focus();
 
   // An invite that ends moves the focus to what it says: a field that was refused, else the message.
-  const wasSending = useRef(send.isPending);
+  // One that failed after the dialog closed has just opened it again, so this starts with the failure.
+  const wasSending = useRef(send.isPending || send.status === "error");
   useEffect(() => {
     if (wasSending.current && !send.isPending) {
       if (Object.keys(errors).length) focusFirst(errors);
@@ -105,15 +106,19 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
     wasSending.current = send.isPending;
   }, [send.isPending, errors]);
 
+  const input = Object.fromEntries(FIELDS.map((field) => [field, typed[field].trim()])) as SendInviteInput;
+  // Once the fields say something else, Try again would send that; Send invite is there for it.
+  const unchanged = FIELDS.every((field) => input[field] === send.input?.[field]);
   const submit = () => {
     if (busy) return;
-    const input = Object.fromEntries(FIELDS.map((field) => [field, typed[field].trim()])) as SendInviteInput;
     const wrong: Errors = {};
     for (const field of FIELDS) if (!input[field]) wrong[field] = peopleWords[REQUIRED[field]];
     if (input.email && !EMAIL.test(input.email)) wrong.email = peopleWords[INVALID.email];
     setErrors(wrong);
     if (Object.keys(wrong).length) return focusFirst(wrong);
     onStart();
+    // Kept only for a sign-in round trip; a failure puts it back. An invite that went must not open the dialog again.
+    clearDraft(DRAFT);
     send.mutate(input);
   };
 
@@ -129,11 +134,15 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
       <div ref={message} tabIndex={-1} className="outline-none">
         <InviteResult
           send={send}
-          onRetry={() => {
-            // The button goes with the message.
-            message.current?.focus();
-            submit();
-          }}
+          onRetry={
+            unchanged
+              ? () => {
+                  // The button goes with the message.
+                  message.current?.focus();
+                  submit();
+                }
+              : undefined
+          }
         />
       </div>
       {FIELDS.map((field) => (
@@ -149,6 +158,7 @@ function InviteForm({ invite: { typed, type, errors, setErrors, send }, busy, on
             type={field === "email" ? "email" : "text"}
             autoComplete="off"
             value={typed[field]}
+            readOnly={send.isPending}
             aria-invalid={errors[field] ? true : undefined}
             aria-describedby={errors[field] ? `${ids}-${field}-error` : undefined}
             onChange={(event) => {
@@ -185,11 +195,11 @@ const REFUSED = {
 } as const;
 
 /** How the last invite ended (I4 to I11). */
-export function InviteResult({ send: { status, error, input }, onRetry }: { send: Pick<Invite["send"], "status" | "error" | "input">; onRetry?: () => void }) {
+export function InviteResult({ send: { status, error, input }, onRetry }: { send: Pick<Invite["send"], "status" | "error" | "input">; onRetry?: (() => void) | undefined }) {
   const email = input?.email ?? "";
   if (status === "success")
     return (
-      <div role="status" className="text-sm">
+      <div className="text-sm">
         <p className="font-medium wrap-anywhere">{fill(peopleWords["invite.done"], { email })}</p>
         <p>{peopleWords["invite.done.body"]}</p>
       </div>
@@ -211,5 +221,5 @@ export function InviteResult({ send: { status, error, input }, onRetry }: { send
   }
   // Any 504, from the service or from something in front of it: the invite may have gone.
   if (error.status === 504) return <Notice error={error} body={peopleWords["invite.unsure"]} {...again} />;
-  return <ProblemState error={error} onRetry={() => onRetry?.()} />;
+  return <ProblemState error={error} onRetry={onRetry} />;
 }

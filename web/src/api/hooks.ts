@@ -241,10 +241,13 @@ export const unshareExampleMutation = (queryClient: QueryClient): ChangeOptions<
  * it, so that no row still offers the invite it replaced; one that failed doesn't, so that the person hears of it at once.
  */
 const reloadPeople = (queryClient: QueryClient) =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: invitesQuery().queryKey }),
-    queryClient.invalidateQueries({ queryKey: colleaguesQuery().queryKey }),
-  ]);
+  Promise.all(
+    [invitesQuery().queryKey, colleaguesQuery().queryKey].map(async (queryKey) => {
+      // A first load still running would be kept instead of read again, and it may have missed the change.
+      await queryClient.cancelQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey });
+    }),
+  );
 
 // The answers have no name or email address, so nothing is taken from them.
 function inviteMutation<Input>(queryClient: QueryClient, send: (action: Action<Input>) => ReturnType<typeof call>): ChangeOptions<Input, void> {
@@ -342,7 +345,7 @@ export const useUnshareExample = (
   onFailure?: (error: ApiError<UnshareExampleInput>, input: UnshareExampleInput) => void,
 ) => useAction(unshareExampleMutation(useQueryClient()), onSuccess, onFailure);
 export const useInvites = () => useQuery(invitesQuery());
-export const useSendInvite = (onSuccess?: () => void, onFailure?: (error: ApiError<SendInviteInput>) => void) =>
+export const useSendInvite = (onSuccess?: () => void, onFailure?: (error: ApiError<SendInviteInput>, input: SendInviteInput) => void) =>
   useAction(sendInviteMutation(useQueryClient()), onSuccess, onFailure);
 export const useResendInvite = () => useAction(resendInviteMutation(useQueryClient()));
 export const useCancelInvite = () => useAction(cancelInviteMutation(useQueryClient()));

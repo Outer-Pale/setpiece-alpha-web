@@ -84,6 +84,8 @@ test("[3.8] an admin invites two people and sees both as Invited, then sends one
 
 test("[3.8] a member never sees the menu item, and the address tells them only admins can open it", async ({ personPage }) => {
   const page = await personPage("bob");
+  // The landing page asks too; its answer must not be the one read below.
+  await page.waitForLoadState("networkidle");
   const asked = page.waitForResponse("**/api/v1/people/me");
   await page.goto("/organisation");
   expect(await (await asked).json()).toEqual({ admin: false });
