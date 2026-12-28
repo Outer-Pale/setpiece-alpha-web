@@ -2,15 +2,15 @@ import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactN
 import { useColleagues, useHolders, useMe, useShareExample, useUnshareExample, type ApiError, type Etag, type Example } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { canRetry, messageFor } from "@/messages/catalogue";
 import { conflictWords } from "@/messages/conflict-words";
 import { ContactLine } from "@/messages/contact";
 import { shareWords } from "@/messages/share-words";
 import { fill, words } from "@/messages/words";
 import { off, phase } from "@/lib/busy";
-import { findColleagues, labelOf, toColleagues } from "./colleagues";
+import { labelOf, toColleagues } from "./colleagues";
 import { ConflictNotice, inConflict, useReportFailure, type ChangeTracker } from "./conflict";
+import { Name, NOBODY, PersonSearch, type Field } from "./person-search";
 import { DetailsLine } from "./problem-state";
 
 // The Share dialog (design/share-by-name.md; the ids in the comments are its states): find a colleague by name and
@@ -22,13 +22,6 @@ import { DetailsLine } from "./problem-state";
  */
 export type Kept = Record<string, "failed" | "shared">;
 const without = (kept: Kept, user: string): Kept => Object.fromEntries(Object.entries(kept).filter(([id]) => id !== user));
-
-/** The search field: what was typed, or the person chosen, whose name it then shows. */
-type Field = { text: string; chosen: string | null };
-const EMPTY: Field = { text: "", chosen: null };
-
-/** Rows shown for one search; more matches than this ask for more of the name (N4). */
-const MAX_RESULTS = 6;
 
 /** N13: the service refuses the person, whoever that is by now. */
 const refusesPerson = (error: ApiError) => error.status === 400 && error.errors.some((e) => e.pointer === "/user");
@@ -54,7 +47,7 @@ export function ShareDialog({
   onMissing: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [field, setField] = useState(EMPTY);
+  const [field, setField] = useState(NOBODY);
   // The version the person is acting on: the one on the page when the dialog opened, then the one each change
   // answered. A background refetch doesn't move it, so somebody else's change still shows as a conflict (AF-20).
   const [seen, setSeen] = useState(etag);
@@ -62,7 +55,7 @@ export function ShareDialog({
     setSeen(next);
     tracker?.closed();
   };
-  const clearChoice = (user: string) => setField((now) => (now.chosen === user ? EMPTY : now));
+  const clearChoice = (user: string) => setField((now) => (now.chosen === user ? NOBODY : now));
   const share = useShareExample(
     (result, { user }) => {
       settled(result.etag);
@@ -110,7 +103,7 @@ export function ShareDialog({
         // A change still in flight goes on, and shows as busy if the dialog is opened again.
         if (!busy) {
           start();
-          setField(EMPTY);
+          setField(NOBODY);
         }
         setOpen(next);
       }}
@@ -216,8 +209,6 @@ function ShareBody({
     wasRemoving.current = removing;
   }, [removing, removal.error]);
 
-  const query = field.chosen === null ? field.text.trim() : "";
-  const found = colleagues && query ? findColleagues(colleagues, query) : [];
   const submit = () => {
     setUnchosen(field.chosen === null);
     if (field.chosen !== null) onShare(field.chosen);
@@ -243,87 +234,23 @@ function ShareBody({
           submit();
         }}
       >
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${ids}-search`} className="text-sm font-medium">
-            {shareWords["share.search"]}
-          </label>
-          <div className="flex gap-2">
-            <Input
-              ref={input}
-              id={`${ids}-search`}
-              autoComplete="off"
-              value={field.chosen === null ? field.text : label(field.chosen)}
-              aria-invalid={unchosen || undefined}
-              aria-describedby={`${ids}-hint ${ids}-error`}
-              onChange={(event) => {
-                setField({ text: event.target.value, chosen: null });
-                setUnchosen(false);
-              }}
-            />
-            {!inConflict(shareError) && (
-              <Button type="submit" aria-busy={share.isPending || undefined} {...off(busy)}>
-                {share.isPending ? shareWords["share.busy"] : shareWords["share.submit"]}
-              </Button>
-            )}
-          </div>
-          <p id={`${ids}-hint`} className="text-sm text-muted-foreground">
-            {shareWords["share.search.hint"]}
-          </p>
-          {/* Always rendered and never hidden, so a screen reader announces it when it appears (OP-444). */}
-          <p id={`${ids}-error`} aria-live="polite" className="text-sm text-destructive">
-            {unchosen ? shareWords["share.choose"] : null}
-          </p>
-        </div>
-
-        <div role="status" className="text-sm">
-          {query && namesAre === "loading" && shareWords["share.search.loading"]}
-          {found.length > 0 && (
-            <span className="sr-only">
-              {found.length === 1 ? shareWords["share.results.one"] : fill(shareWords["share.results.many"], { count: found.length })}
-            </span>
+        <PersonSearch
+          label={shareWords["share.search"]}
+          field={field}
+          setField={setField}
+          input={input}
+          colleagues={colleagues}
+          loading={namesAre === "loading"}
+          refuse={(user) => (user === me ? shareWords["share.results.you"] : listed.has(user) ? shareWords["share.results.has-access"] : undefined)}
+          unchosen={unchosen}
+          setUnchosen={setUnchosen}
+        >
+          {!inConflict(shareError) && (
+            <Button type="submit" aria-busy={share.isPending || undefined} {...off(busy)}>
+              {share.isPending ? shareWords["share.busy"] : shareWords["share.submit"]}
+            </Button>
           )}
-          {query && colleagues && found.length === 0 && (
-            // With the names cut short, not finding someone doesn't mean they aren't there.
-            colleagues.more ? (
-              shareWords["share.results.more"]
-            ) : (
-              <>
-                <p className="font-medium">{fill(shareWords["share.none.title"], { query })}</p>
-                <p>{shareWords["share.none.body"]}</p>
-              </>
-            )
-          )}
-        </div>
-        {found.length > 0 && (
-          <ul className="flex flex-col rounded-md border">
-            {found.slice(0, MAX_RESULTS).map((person) => {
-              const why = person.id === me ? "share.results.you" : listed.has(person.id) ? "share.results.has-access" : null;
-              return (
-                <li key={person.id} className="border-b last:border-b-0">
-                  {why ? (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2">
-                      <Name label={person.label} under={person.under} />
-                      <span className="shrink-0 text-sm text-muted-foreground">{shareWords[why]}</span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="w-full px-3 py-2 text-start outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      onClick={() => {
-                        setField({ text: "", chosen: person.id });
-                        setUnchosen(false);
-                        input.current?.focus();
-                      }}
-                    >
-                      <Name label={person.label} under={person.under} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {found.length > MAX_RESULTS && <p className="text-sm">{shareWords["share.results.more"]}</p>}
+        </PersonSearch>
         {namesAre === "failed" && names.error && (
           <Failed
             error={names.error}
@@ -497,15 +424,6 @@ function ShareBody({
         )}
       </section>
     </>
-  );
-}
-
-function Name({ label, under }: { label: string; under?: string | undefined }) {
-  return (
-    <span className="flex min-w-0 flex-col wrap-anywhere">
-      <span className="text-sm font-medium">{label}</span>
-      {under && <span className="text-sm text-muted-foreground">{under}</span>}
-    </span>
   );
 }
 

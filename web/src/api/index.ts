@@ -40,3 +40,4 @@ export {
   type UnshareExampleInput,
   type Whole,
 } from "./hooks";
+export { useOwned, useTransfer, type OwnedItem, type TransferItem, type TransferRound, refusesNewOwner } from "./transfer";

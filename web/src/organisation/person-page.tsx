@@ -11,10 +11,11 @@ import { fill } from "@/messages/words";
 import { useSignOutAndLeave } from "@/session/sign-out";
 import { PageHeading } from "@/shell/page-heading";
 import { Notice } from "./notice";
+import { Owned, useOwnership } from "./owned";
 import { InPlace, isForbidden, Refused } from "./refused";
 
 // One person of the organisation, for its admins (design/people-admin.md, "Person page"; the ids in the comments are its
-// states). Still to come: two-step sign-in (O3 and O4, plan 3.6) and What they own (3.12).
+// states). Still to come: two-step sign-in (O3 and O4, plan 3.6).
 
 /** Where each change's words are. */
 const WORDS = {
@@ -34,12 +35,14 @@ export function PersonPage({ id }: { id: string }) {
   const signOut = useSignOutAndLeave();
   // Deactivating yourself ends your own session, so it signs out (the design's table of changes).
   const change = useChangeMember((input) => (self && input.change === "deactivate" ? signOut.mutateAsync() : undefined));
+  const ownership = useOwnership(id);
+  const { owned, transfer } = ownership;
   /** The change being asked about (D5). */
   const [asking, setAsking] = useState<MemberChange | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   const stoppedBeingAdmin = self && change.status === "success" && change.input?.change === "remove-admin";
-  const refused = stoppedBeingAdmin || [member.error, members.error, change.error].some(isForbidden);
+  const refused = stoppedBeingAdmin || [member.error, members.error, change.error, owned.error, transfer.error].some(isForbidden);
   useNotAdmin(refused);
   if (refused) return <Refused />;
 
@@ -101,15 +104,21 @@ export function PersonPage({ id }: { id: string }) {
             label={label}
             self={self}
             onlyAdmin={onlyAdmin}
+            blocked={transfer.isPending}
             running={change.isPending ? (change.input?.change ?? null) : null}
             asking={asking}
             setAsking={setAsking}
             onChange={(next) => {
               setAsking(null);
+              transfer.reset();
               change.mutate({ id, change: next });
             }}
           />
         </>
+      )}
+      {/* A page that can't load again doesn't take a transfer away. */}
+      {person && (now === "loaded" || ownership.open || transfer.status !== "idle") && (
+        <Owned ownership={ownership} id={id} label={label} self={self} members={members} blocked={change.isPending} onStart={change.reset} />
       )}
     </div>
   );
@@ -167,6 +176,7 @@ function Changes({
   label,
   self,
   onlyAdmin,
+  blocked,
   running,
   asking,
   setAsking,
@@ -176,6 +186,8 @@ function Changes({
   label: string;
   self: boolean;
   onlyAdmin: boolean;
+  /** A transfer is in flight. */
+  blocked: boolean;
   /** The change in flight, so no other may start. */
   running: MemberChange | null;
   asking: MemberChange | null;
@@ -183,7 +195,7 @@ function Changes({
   onChange: (change: MemberChange) => void;
 }) {
   const id = useId();
-  const busy = running !== null;
+  const busy = blocked || running !== null;
   /** Takes the focus when it shows: the question's Go back, or the button that asked once it is back. Once only. */
   const focusNext = useRef<MemberChange | "keep" | null>(null);
   const takeFocus = (which: MemberChange | "keep") => (button: HTMLButtonElement | null) => {
@@ -244,11 +256,11 @@ function Changes({
             type="button"
             size="sm"
             variant={change === "deactivate" || change === "remove-admin" ? "destructive" : "default"}
-            aria-busy={busy || undefined}
+            aria-busy={running !== null || undefined}
             {...off(busy)}
             onClick={() => !busy && onChange(change)}
           >
-            {busy ? peopleWords["ask.busy"] : personWords[`${words}.submit`]}
+            {running !== null ? peopleWords["ask.busy"] : personWords[`${words}.submit`]}
           </Button>
         </div>
       </div>
