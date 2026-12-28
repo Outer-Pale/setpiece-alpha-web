@@ -129,6 +129,14 @@ function page(reply: FastifyReply, key: keyof typeof PAGES, contact: string): Fa
     );
 }
 
+/** Where the browser goes after a sign-in: its page, told how Keycloak's own page ended when the app had asked for one. */
+function backTo({ returnTo, action }: PendingSignIn, status: unknown, origin: string): string {
+  if (action === undefined || status === undefined) return returnTo;
+  const url = new URL(returnTo, origin);
+  url.searchParams.set("kc_action_status", status === "success" || status === "cancelled" ? status : "error");
+  return url.pathname + url.search + url.hash;
+}
+
 /**
  * GET /auth/callback: checks the state against the browser's sign-in cookie, exchanges the code with the client
  * secret and PKCE verifier at Kong's token endpoint, checks the ID token, keeps the tokens in a new session and
@@ -186,8 +194,7 @@ export function callbackRoute(
       if (signIn === undefined) throw new Refused("state");
       if (typeof query.code !== "string" || query.code === "") throw new Refused("no code");
       const { tokens, profile } = await exchange(query.code, signIn, request.ip);
-      const old = readCookie(request, SESSION_COOKIE);
-      if (old !== undefined && old !== "") context.sessions.destroy(old);
+      for (const old of [signIn.replaces, readCookie(request, SESSION_COOKIE)]) if (old) context.sessions.destroy(old);
       const session = context.sessions.create({
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
@@ -196,7 +203,7 @@ export function callbackRoute(
       });
       request.log.info({ event: "signin.completed", session: idHash(session.id) }, "signed in");
       setSessionCookie(reply, session.id);
-      return reply.header("cache-control", "no-store").redirect(signIn.returnTo, 302);
+      return reply.header("cache-control", "no-store").redirect(backTo(signIn, query.kc_action_status, origin), 302);
     } catch (error) {
       if (!(error instanceof Refused || error instanceof Unavailable)) throw error;
       request.log.warn({ event: "signin.failed", reason: error.message }, "sign-in failed");

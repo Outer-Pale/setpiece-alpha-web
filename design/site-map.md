@@ -11,7 +11,7 @@ Route parameters are written in the spec's form, `/examples/:id`. TanStack Route
 | `/` | Home | yes | any signed-in person | T3-02 (OP-427) |
 | `/examples` | Examples list | yes | any signed-in person | T3-05 |
 | `/examples/:id` | Example detail | yes | anyone who may read the example; everyone else gets "Example not available" | T3-05, T3-06, T3-07, T3-08 |
-| `/me` | Profile | yes | any signed-in person | T3-04 |
+| `/me` | My profile | yes | any signed-in person | T3-04, plan 3.10 (Change password, which opens Keycloak's page and comes back here) |
 | `/signed-out` | Signed out | no | anyone, signed in or not; the post-logout landing page | T2-04, T3-04 |
 | any other path | Page not found | yes | any signed-in person | T3-02 |
 
@@ -45,7 +45,7 @@ Every shell page shows:
 
 - **Organisation name**: the name from `/auth/me` ("Development" for `dev`). When it is `null`, the header shows nothing in its place. Test id `org-name`.
 - **Person menu**, opened from the person's name (test id `person-name`; when the name is `null`, the email; when both are `null`, "Your account"). The menu holds, in order:
-  1. Profile, to `/me`
+  1. My profile, to `/me`
   2. Sign out (menu item "Sign out"), which ends the app and Keycloak sessions and lands on `/signed-out` (AF-03)
 - **Build stamp**: `v{version} · {commit}` (AF-07, test id `build-stamp`).
 

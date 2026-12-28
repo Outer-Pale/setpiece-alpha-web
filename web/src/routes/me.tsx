@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useMe } from "@/api";
 import { Button } from "@/components/ui/button";
 import { words } from "@/messages/words";
+import { ChangePassword } from "@/profile/change-password";
 import { useSignOutAndLeave } from "@/session/sign-out";
 import { PageHeading } from "@/shell/page-heading";
 
-// Profile (design/screens.md, AF-06): name and email when the helper has them,
+// My profile (design/screens.md, AF-06): name and email when the helper has them,
 // the person id exactly as given (what colleagues see when names can't load), a copy
-// button for it, and Sign out. Inside the shell, so /auth/me has answered.
+// button for it, Change password (plan 3.10), and Sign out. Inside the shell, so /auth/me has answered.
 export function Me() {
   const me = useMe().data;
   const signOut = useSignOutAndLeave();
@@ -51,6 +52,7 @@ export function Me() {
           <span className="text-sm text-muted-foreground">{words["me.person-id.hint"]}</span>
         </dd>
       </dl>
+      <ChangePassword />
       <Button className="self-start" variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
         {words["action.sign-out"]}
       </Button>
