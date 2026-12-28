@@ -50,7 +50,14 @@ export async function useTwoSteps(page: Page, who: Person): Promise<void> {
   await submit(page, { password: password() });
   const phone = await scan(page);
   await submit(page, { totp: await phone.code() });
-  await page.waitForURL("/");
+  try {
+    await page.waitForURL("/");
+  } finally {
+    takeAppAway(who);
+  }
+}
+
+function takeAppAway(who: Person): void {
   kcadm(
     `
 user=$($kc get users -r setpiece -q username="$WHO" -q exact=true --fields id --format csv --noquotes)

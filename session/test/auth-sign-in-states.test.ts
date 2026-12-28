@@ -18,7 +18,7 @@ const CLIENT_ID = "setpiece-alpha-web";
 const CLIENT_SECRET = "client-secret-for-tests";
 const SESSION_COOKIE = "__Host-Http-setpiece_session";
 const SIGN_IN_COOKIE = "__Host-Http-setpiece_signin";
-const TEN_MINUTES_MS = 10 * 60_000;
+const HALF_AN_HOUR_MS = 30 * 60_000;
 
 interface Grant {
   challenge: string;
@@ -214,7 +214,7 @@ test("a state older than the sign-in TTL is refused even though it is in the coo
   // Built after Date is faked, so the pending map's clock is the fake one.
   const app = await helper();
   const old = await login(app, "/examples/old");
-  vi.setSystemTime(t0 + TEN_MINUTES_MS + 1_000);
+  vi.setSystemTime(t0 + HALF_AN_HOUR_MS + 1_000);
   const fresh = await login(app, "/examples/fresh", old.jar);
   expect(fresh.jar?.split(".")).toContain(old.state);
   const lapsed = await callback(app, done(old.state, old.code), fresh.jar);
@@ -267,5 +267,5 @@ test("the sign-in cookie a callback rewrites is still __Host-, HttpOnly, Secure,
   expect(header).not.toMatch(/Domain=/i);
   const maxAge = Number(/Max-Age=(\d+)/.exec(header)?.[1]);
   expect(maxAge).toBeGreaterThan(0);
-  expect(maxAge).toBeLessThanOrEqual(600);
+  expect(maxAge).toBeLessThanOrEqual(1800);
 });

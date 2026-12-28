@@ -3,8 +3,11 @@ import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "../routes.ts";
 import { readCookie, SESSION_COOKIE, setSignInCookie, signInStates } from "./cookie.ts";
 
-/** How long a sign-in may take between /auth/login and /auth/callback. */
-export const SIGN_IN_TTL_MS = 10 * 60_000;
+/**
+ * How long a sign-in may take between /auth/login and /auth/callback: as long as Keycloak keeps its pages, because setting
+ * up two-step sign-in can mean finding a phone and installing an app first (plan 3.6).
+ */
+export const SIGN_IN_TTL_MS = 30 * 60_000;
 /** At most this many sign-ins in flight; the oldest is dropped first, so /auth/login can't grow memory without end. */
 const MAX_PENDING = 10_000;
 

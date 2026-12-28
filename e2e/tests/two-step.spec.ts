@@ -33,48 +33,50 @@ test("[3.6] a new admin's old session is refused until they set up two-step sign
   await alice.getByRole("group").getByRole("button", { name: p["admin.make.submit"], exact: true }).click();
   await expect(alice.getByText(w["people.admin"], { exact: true })).toBeVisible();
 
-  await page.reload();
-  await expect(heading(page, w["two-step.title"])).toBeVisible();
-  await expectAccessible(page);
-  await page.getByRole("button", { name: w["two-step.submit"] }).click();
-  await submit(page, { password });
-  const phone = await scan(page);
-  await expect(page.getByText(twoStepWord("configureTotpMessage"))).toBeVisible();
-  await expectAccessible(page);
-  await submit(page, { totp: "000000" });
-  await expect(page.getByText(twoStepWord("invalidTotpMessage"))).toBeVisible();
-  await submit(page, { totp: await phone.code() });
-  await expect(page.getByRole("listitem").filter({ hasText: email })).toBeVisible();
+  try {
+    await page.reload();
+    await expect(heading(page, w["two-step.title"])).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole("button", { name: w["two-step.submit"] }).click();
+    await submit(page, { password });
+    const phone = await scan(page);
+    await expect(page.getByText(twoStepWord("configureTotpMessage"))).toBeVisible();
+    await expectAccessible(page);
+    await submit(page, { totp: "000000" });
+    await expect(page.getByText(twoStepWord("invalidTotpMessage"))).toBeVisible();
+    await submit(page, { totp: await phone.code() });
+    await expect(page.getByRole("listitem").filter({ hasText: email })).toBeVisible();
 
-  // Another browser: the password is no longer enough, and with the code the page opens at once.
-  const again = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
-  const other = await again.newPage();
-  await other.goto("/organisation/people");
-  await submit(other, { username });
-  await submit(other, { password });
-  await expect(other.getByText(twoStepWord("loginOtpOneTime"))).toBeVisible();
-  await expectAccessible(other);
-  await submit(other, { otp: await phone.code() });
-  await expect(other.getByRole("listitem").filter({ hasText: email })).toBeVisible();
-  await again.close();
+    // Another browser: the password is no longer enough, and with the code the page opens at once.
+    const again = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const other = await again.newPage();
+    await other.goto("/organisation/people");
+    await submit(other, { username });
+    await submit(other, { password });
+    await expect(other.getByText(twoStepWord("loginOtpOneTime"))).toBeVisible();
+    await expectAccessible(other);
+    await submit(other, { otp: await phone.code() });
+    await expect(other.getByRole("listitem").filter({ hasText: email })).toBeVisible();
+    await again.close();
 
-  // Someone who has the mailbox but not the phone.
-  if (mailboxUrl) {
-    const stolen = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
-    const thief = await stolen.newPage();
-    await thief.goto("/examples");
-    await submit(thief, { username });
-    await thief.getByRole("link", { name: word("doForgotPassword") }).click();
-    await submit(thief, { username });
-    await thief.goto(await emailedLink(email));
-    await expect(thief.getByText(twoStepWord("loginOtpOneTime"))).toBeVisible();
-    await expect(thief.locator("#password-new")).toHaveCount(0);
-    await stolen.close();
+    // Someone who has the mailbox but not the phone.
+    if (mailboxUrl) {
+      const stolen = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+      const thief = await stolen.newPage();
+      await thief.goto("/examples");
+      await submit(thief, { username });
+      await thief.getByRole("link", { name: word("doForgotPassword") }).click();
+      await submit(thief, { username });
+      await thief.goto(await emailedLink(email));
+      await expect(thief.getByText(twoStepWord("loginOtpOneTime"))).toBeVisible();
+      await expect(thief.locator("#password-new")).toHaveCount(0);
+      await stolen.close();
+    }
+  } finally {
+    // Leave Alice the only admin, as the other tests expect.
+    await alice.getByRole("button", { name: p["admin.remove.open"], exact: true }).click();
+    await alice.getByRole("group").getByRole("button", { name: p["admin.remove.submit"], exact: true }).click();
+    await expect(alice.getByText(w["people.admin"], { exact: true })).toHaveCount(0);
   }
-
-  // Leave Alice the only admin, as the other tests expect.
-  await alice.getByRole("button", { name: p["admin.remove.open"], exact: true }).click();
-  await alice.getByRole("group").getByRole("button", { name: p["admin.remove.submit"], exact: true }).click();
-  await expect(alice.getByText(w["people.admin"], { exact: true })).toHaveCount(0);
   await context.close();
 });

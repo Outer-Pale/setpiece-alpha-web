@@ -42,7 +42,7 @@ These apply to every page at `/organisation` and to every change made there.
 | O3 | Two-step needed | An admin whose session has no second step: they were made an admin after signing in, or haven't set it up. Its own code, so it is never O2 | `two-step.title`, `two-step.body` in place of the page | `two-step.submit`, which signs in again and comes back to this page |
 | O4 | Still refused | O3 again straight after `two-step.submit` | `two-step.stalled.title`, `two-step.stalled.body`, and the contact line when a contact is set. Never a loop | `two-step.submit` |
 
-The code is 403 `two-step-needed` (3.6). `two-step.submit` signs in through the helper with `two_step=1`, which makes Keycloak ask for the password again and then for the code, or show Set up two-step sign-in. It comes back to the same page with `#two-step` on its address, which is how O4 is told from O3: an admin who goes back from Keycloak's page without finishing sees O3.
+The code is 403 `two-step-needed` (3.6). `two-step.submit` signs in through the helper with `two_step=1`, which makes Keycloak ask for the password again and then for the code, or show Set up two-step sign-in. It comes back to the same page with `#two-step` on its address, which is how O4 is told from O3: an admin who goes back from Keycloak's page without finishing sees again what they left, so O3 the first time.
 
 ## People
 

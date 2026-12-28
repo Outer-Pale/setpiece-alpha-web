@@ -339,7 +339,7 @@ test("the sign-in cookie keeps at most five recent states, drops the oldest and 
   const jar = tabs[5]!.signIn;
   expect(jar.split(".")).toEqual(tabs.slice(1).map((t) => t.state).reverse());
   const header = setCookies(tabs[5]!.res).find((c) => c.startsWith(`${SIGN_IN_COOKIE}=`)) ?? "";
-  expect(header).toMatch(/^__Host-Http-setpiece_signin=[^;]+; Max-Age=600; HttpOnly; Secure; SameSite=Lax; Path=\/$/);
+  expect(header).toMatch(/^__Host-Http-setpiece_signin=[^;]+; Max-Age=1800; HttpOnly; Secure; SameSite=Lax; Path=\/$/);
   // The oldest tab's state fell out of the cookie, so its callback is refused; a newer one still works.
   expectFailed(await callback(tabs[0]!.state, tabs[0]!.code, jar));
   expect((await callback(tabs[3]!.state, tabs[3]!.code, jar)).statusCode).toBe(302);
