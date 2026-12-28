@@ -478,8 +478,12 @@ test("the callback's log line has no code or state, and no log line holds a toke
 });
 
 // Change password (plan 3.10): Keycloak's own page, asked for with kc_action, and how it ended given back to the page.
-async function changePassword(kcAction: string, status: string | undefined) {
-  const res = await app.inject({ method: "GET", url: `/auth/login?return_to=/me%3Ftab%3Da&kc_action=${kcAction}` });
+async function changePassword(kcAction: string, status: string | undefined, session?: string) {
+  const res = await app.inject({
+    method: "GET",
+    url: `/auth/login?return_to=/me%3Ftab%3Da&kc_action=${kcAction}`,
+    headers: session === undefined ? {} : { cookie: `${SESSION_COOKIE}=${session}` },
+  });
   const location = new URL(String(res.headers.location));
   const state = location.searchParams.get("state") ?? "";
   grants.set("code-action", {
@@ -507,6 +511,16 @@ test.each([
   expect(back.statusCode).toBe(302);
   expect(back.headers.location).toBe(expected);
   expect(cookieValue(back, SESSION_COOKIE)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+});
+
+test("change password ends the session it started from, whose Strict cookie doesn't come back with Keycloak's redirect", async () => {
+  const me = async (session = "") =>
+    (await app.inject({ method: "GET", url: "/auth/me", headers: { ...CSRF, cookie: `${SESSION_COOKIE}=${session}` } })).statusCode;
+  const { session: old } = await signIn("/me");
+  expect(await me(old)).toBe(200);
+  const { back } = await changePassword("UPDATE_PASSWORD", "success", old);
+  expect(await me(old)).toBe(401);
+  expect(await me(cookieValue(back, SESSION_COOKIE))).toBe(200);
 });
 
 test("any other kc_action is a plain sign-in, and its status is not passed on", async () => {

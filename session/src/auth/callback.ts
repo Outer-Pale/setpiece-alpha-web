@@ -194,8 +194,7 @@ export function callbackRoute(
       if (signIn === undefined) throw new Refused("state");
       if (typeof query.code !== "string" || query.code === "") throw new Refused("no code");
       const { tokens, profile } = await exchange(query.code, signIn, request.ip);
-      const old = readCookie(request, SESSION_COOKIE);
-      if (old !== undefined && old !== "") context.sessions.destroy(old);
+      for (const old of [signIn.replaces, readCookie(request, SESSION_COOKIE)]) if (old) context.sessions.destroy(old);
       const session = context.sessions.create({
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,

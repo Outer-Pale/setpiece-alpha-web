@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "../routes.ts";
-import { setSignInCookie, signInStates } from "./cookie.ts";
+import { readCookie, SESSION_COOKIE, setSignInCookie, signInStates } from "./cookie.ts";
 
 /** How long a sign-in may take between /auth/login and /auth/callback. */
 export const SIGN_IN_TTL_MS = 10 * 60_000;
@@ -15,6 +15,11 @@ export interface PendingSignIn {
   returnTo: string;
   /** The Keycloak page the app asked for, when this is not a plain sign-in. */
   action?: string;
+  /**
+   * The session the browser already had, which the callback ends. Its cookie is Strict, so it comes with the app's
+   * own request here but not with the redirect back from Keycloak.
+   */
+  replaces?: string | undefined;
   expiresAt: number;
 }
 
@@ -75,7 +80,7 @@ export function loginRoute(app: FastifyInstance, context: RouteContext, pending:
     const asked = request.query as Record<string, unknown>;
     const returnTo = safeReturnTo(asked.return_to, origin);
     const action = ACTIONS.includes(asked.kc_action) ? { action: asked.kc_action as string } : {};
-    pending.add(state, { verifier, nonce, returnTo, ...action });
+    pending.add(state, { verifier, nonce, returnTo, replaces: readCookie(request, SESSION_COOKIE), ...action });
     const query = new URLSearchParams({
       response_type: "code",
       client_id: clientId,

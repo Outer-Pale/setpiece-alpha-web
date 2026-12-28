@@ -84,6 +84,7 @@ test("[3.10] Change password on My profile opens Keycloak's page and comes back,
   browser,
   baseURL,
 }) => {
+  test.setTimeout(60_000); // four trips to Keycloak
   const { username, password } = newPerson({ temporary: false });
   const chosen = randomUUID();
   await page.goto("/me");
@@ -95,9 +96,12 @@ test("[3.10] Change password on My profile opens Keycloak's page and comes back,
   await change.click();
   // They signed in a moment ago, so Keycloak goes straight to the new password, with no message above it.
   await expect(page.getByRole("heading", { level: 1, name: word("updatePasswordTitle") })).toBeVisible();
-  await expect(page.getByText(word("updatePasswordMessage"))).toHaveCount(0);
+  for (const message of ["updatePasswordMessage", "resetPasswordMessage"]) await expect(page.getByText(word(message))).toHaveCount(0);
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  // Submitted without a click, as in submit() above.
+  await page.locator("form:has(#password-new)").evaluate((form: HTMLFormElement) => {
+    form.requestSubmit(form.querySelector<HTMLElement>("[name=cancel-aia]"));
+  });
   await page.waitForURL("/me");
   await expect(change).toBeVisible();
   await expect(page.getByText(passwordWords["password.done"])).toHaveCount(0);
