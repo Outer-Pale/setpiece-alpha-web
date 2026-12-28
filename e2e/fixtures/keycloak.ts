@@ -42,3 +42,11 @@ export async function signIn(page: Page, who: Person, returnTo = "/"): Promise<v
   // A path is resolved against the base URL, so this waits for the helper's own origin.
   await page.waitForURL(returnTo);
 }
+
+/** Submits Keycloak's form by its field, without the click Firefox can drop (see submitUsername, OP-462). */
+export async function submit(page: Page, fields: Record<string, string>): Promise<void> {
+  for (const [id, value] of Object.entries(fields)) await page.locator(`#${id}`).fill(value);
+  await page
+    .locator(`form:has(#${Object.keys(fields)[0]})`)
+    .evaluate((form: HTMLFormElement) => form.requestSubmit(form.querySelector<HTMLElement>("[type=submit]")));
+}
