@@ -16,6 +16,7 @@ Written before the services behind these screens. "What the words rely on" lists
 - The person menu has `org.menu` between `menu.profile` and Sign out, for admins only. While the app doesn't know whether the person is an admin, the item is left out.
 - People is at `/organisation/people` and a person at `/organisation/people/:id`. `/organisation` goes to People, the only section so far.
 - Invite and Transfer are dialogs, with no route of their own.
+- An invited person has no page: they have no person id until they join, and an invite's id changes each time it is sent again (plan 3.3). Their row in People holds what can be done.
 
 ## Rules for every state
 
@@ -23,10 +24,10 @@ Written before the services behind these screens. "What the words rely on" lists
 - **An admin's own row or page** uses the words ending in `.self` where there are any.
 - **Codes.** A failure not named below shows its row in `design/message-catalogue.md`, in the dialog or above the page's content, with the details line and the contact line by the catalogue's rules. `unauthenticated` and `no-organization` keep the behaviour they have everywhere else. The catalogue's `forbidden` row never shows here, because it says to ask the example's owner: O2 and O3 take its place.
 - **A list that failed to load says so.** It never looks empty.
-- **Asking first.** Every change on the person page but sending the invite again asks first, in place. Nothing is sent before the person confirms. `ask.keep` closes the question.
+- **Asking first.** Every change to a person or an invite, but sending the invite again, asks first, in place. Nothing is sent before the person confirms. `ask.keep` closes the question.
 - **One change at a time.** While a change is in flight, no other change button on the page can fire. Starting a change clears the message of the one before.
-- **Reload after every change,** whether it worked, failed or timed out. What the person page shows comes from the reload, never from the button that was pressed.
-- **Trying again is always safe.** Every people action can be repeated (the plan, "Two systems, one action"), so D9, D10 and I11 always offer `ask.retry`, which sends the same change with the same key, even when the reloaded page now shows the other button.
+- **Reload after every change,** whether it worked, failed or timed out. What the page shows comes from the reload, never from the button that was pressed.
+- **Trying again is always safe.** Every people action can be repeated (the plan, "Two systems, one action"), so P9, P10, D9, D10 and I11 always offer `ask.retry`, which sends the same change with the same key, even when the reloaded page now shows the other button.
 - **Keyboard.** Everything works by keyboard alone. A question opens on `ask.keep`, which goes back to the button that asked; a change that ends goes to its message.
 - **Announcements.** The number of people found, every success and every failure is announced to a screen reader when it appears.
 
@@ -43,27 +44,32 @@ These apply to every page at `/organisation` and to every change made there.
 
 ## People
 
-The heading is `org.heading`, with `people.heading` under it and the button `invite.open`. Active and invited people come first, then deactivated people, each in order of name.
+The heading is `org.heading`, with `people.heading` under it and the button `invite.open`. Active and invited people come first, then deactivated people, each in order of name. An invited person goes by the name the admin typed until they join and type their own.
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
 | P1 | Loading | The list has not answered | `people.loading` | Wait |
-| P2 | List | The whole list answered | One row per person: `{person}`, their email under a name, their status, and `people.admin` for an admin. The admin's own row says `people.you` | Open a person; search; `invite.open` |
+| P2 | List | The whole list answered | One row per person: `{person}`, their email under a name, their status, and `people.admin` for an admin. The admin's own row says `people.you`. An Invited or Invite expired row has the buttons `resend.submit` and `cancel.open`, named `resend.label` and `cancel.label` for a screen reader | Open an active or deactivated person; search; `invite.open` |
 | P3 | Only you | The list holds nobody but the admin | Their row, then `people.none` | `invite.open` |
 | P4 | Searching | Something is typed in `people.search`. Matching is as in `design/share-by-name.md`, "Finding people", in the browser | The matching rows. `people.results.one` or `people.results.many` for a screen reader | Open a person |
 | P5 | Nobody found | Nobody matches | `people.nobody.title`, `people.nobody.body` | Change the search |
 | P6 | List failed | Any failure to load any part of the list, but O2 and O3 | `people.failed.title`, `people.failed.body`. No rows, and never `people.none` | `ask.retry`; `invite.open` still works |
+| P7 | Asking to cancel | `cancel.open` was pressed. Nothing is sent yet | In that row: `cancel.ask`, `cancel.body` | `cancel.submit`; `ask.keep` |
+| P8 | Sent again, or cancelled | It worked | Above the list: `resend.done` or `cancel.done`. While it is in flight, `ask.busy` on the button, which can't fire again | Carry on |
+| P9 | Email not sent | An invite was sent again, and the mail server didn't take it or no email is set up. The invite they had is as it was | Above the list: `email.failed.title`, `email.failed.body`, `email.failed.resend`, and the contact line when a contact is set | `ask.retry` |
+| P10 | Not finished | Any other failure or a timeout, on send again or cancel | Above the list: `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
+| P11 | Changed | 404 on send again or cancel: the invite was used, cancelled or sent again since the list loaded, which includes this admin's own earlier try that timed out but went through (P10) | Above the list: `invite.gone.title`, `invite.gone.body` | Carry on |
 
 | Status | When | What it says |
 |---|---|---|
 | Active | They can sign in | `status.active` |
-| Invited | They were invited and haven't joined, and the newest link sent to them still works. Also when no email has gone yet (I5) | `status.invited` |
+| Invited | They were invited and haven't joined, and the newest link sent to them still works | `status.invited` |
 | Invite expired | The newest link sent to them ran out before they used it | `status.expired` |
 | Deactivated | An admin deactivated them | `status.deactivated` |
 
 ## Invite
 
-A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.submit`. All three are needed: colleagues find people by name, and Keycloak stops a person with half a name at their first sign-in to ask for the rest. The dialog stays open after an invite, for the next one.
+A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.submit`. All three are needed: People shows the name until the person joins, when they type their own. The dialog stays open after an invite, for the next one.
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
@@ -71,9 +77,9 @@ A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.
 | I2 | Not valid | A field is empty, or the email isn't one, before sending. Or the service answers 400 `validation-failed` for that field | Next to the field: `invite.first.required`, `invite.last.required`, `invite.email.required` or `invite.email.invalid`. A name that was typed but refused: `invite.name.invalid` | Fix it |
 | I3 | Sending | The invite is in flight | `invite.busy` on the button, which can't fire again | Wait |
 | I4 | Sent | The invite is stored and the mail server took the email | `invite.done`, `invite.done.body`. The fields empty and the list reloads, showing them as Invited | Invite someone else; `invite.close` |
-| I5 | Stored, not sent | The person was added, but the mail server didn't take the email, or no email is set up | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. The list shows them as Invited | `ask.retry`, which sends it again |
+| I5 | Not sent | The mail server didn't take the email, or no email is set up. Nothing is stored | `invite.unsent.title`, `invite.unsent.body`, and the contact line when a contact is set. What was typed stays | `ask.retry`, which sends it again |
 | I6 | Already here | The email belongs to an active person in the organisation | `invite.exists.title`, `invite.exists.body`. What was typed stays | `invite.view`; change the email |
-| I7 | Already invited | The email has an invite, expired or not | `invite.already.title`, `invite.already.body` | `invite.view`; change the email |
+| I7 | Already invited | The email has an invite that still works. An expired one is replaced by the new one, as I4 | `invite.already.title`, `invite.already.body` | `invite.close`; change the email |
 | I8 | Deactivated | The email belongs to a deactivated person | `invite.deactivated.title`, `invite.deactivated.body` | `invite.view`; change the email |
 | I9 | Can't be used | The email belongs to an account outside the organisation. The words don't say so | `invite.taken.title`, `invite.taken.body`, and the contact line when a contact is set | Change the email |
 | I10 | Failed | Any other failure | The catalogue row. What was typed stays | `ask.retry`, when the answer allows a retry |
@@ -87,7 +93,6 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 
 | Status | What it offers |
 |---|---|
-| Invited, Invite expired | `resend.submit`, `cancel.open` |
 | Active | `reset.open` (not on the admin's own page: My profile has Change password), `admin.make.open` or `admin.remove.open`, `deactivate.open`, and What they own |
 | Deactivated | `reactivate.open`, and What they own |
 
@@ -95,20 +100,17 @@ The heading is `{person}`. Under it: `person.email`, `person.status` with the st
 |---|---|---|---|---|
 | D1 | Loading | The person has not answered | `person.loading` | Wait |
 | D2 | Failed | The person can't be loaded | The catalogue row | `ask.retry`; `person.back` |
-| D3 | Not here | 404, on opening the page or on a change, or a 400 on opening it: the invite was cancelled, or the address is wrong | `person.gone.title`, `person.gone.body` in place of the page | `person.back` |
+| D3 | Not here | 404, on opening the page or on a change, or a 400 on opening it: the address is wrong | `person.gone.title`, `person.gone.body` in place of the page | `person.back` |
 | D4 | The only admin | The list shows no other active admin | `last-admin.note` in place of `admin.remove.open` and `deactivate.open` | Make someone else an admin |
 | D5 | Asking | A button ending in `.open` was pressed | The question in the table below | Its button; `ask.keep` |
 | D6 | In flight | The change was sent | `ask.busy` on the button, which can't fire again | Wait |
 | D7 | Done | The change worked | The done words in the table below | Carry on |
 | D8 | Refused, the only admin | The service refused because no admin would be left. Usually D4 comes first; this is two admins acting at once | `last-admin.title`, `last-admin.note` | Make someone else an admin |
 | D9 | Not finished | The change failed or timed out, `deadline-exceeded` included. Keycloak, the admin role and the record are changed one after another, so part of it may have happened | `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
-| D10 | Email not sent | The mail server didn't take a reset or an invite, or no email is set up | `email.failed.title`, `email.failed.body`, for an invite also `email.failed.resend`, and the contact line when a contact is set | `ask.retry` |
-| D11 | Already joined | An invite is sent again or cancelled after the person used it | `joined.title`, `joined.body`. The page reloads as Active | Carry on |
+| D10 | Email not sent | The mail server didn't take a reset, or no email is set up | `email.failed.title`, `email.failed.body`, and the contact line when a contact is set | `ask.retry` |
 
 | Change | The question | Its button | When it is done |
 |---|---|---|---|
-| Send the invite again | None: it is sent at once, and the old link stops working | `resend.submit` | `resend.done` |
-| Cancel the invite | `cancel.ask`, `cancel.body` | `cancel.submit` | Goes to People, with `cancel.done` above the list |
 | Send a password reset | `reset.ask`, `reset.body`; for an admin also `reset.body.admin` | `reset.submit` | `reset.done` |
 | Send a password reset, no email address | None: `reset.no-email` in place of `reset.open` | | |
 | Make admin | `admin.make.ask`, `admin.make.body` | `admin.make.submit` | `admin.make.done`; when the reloaded page doesn't show it yet, also `admin.make.later` |
@@ -183,22 +185,24 @@ What an admin meets on Keycloak's pages. Read off Keycloak 26.8.2 running the pl
 
 ## The invited person
 
-What someone sees from the email to the app. Plan 3.3 is proving which of Keycloak's emails and pages carry this, so the keys here are names for the meaning; 3.4 maps them to Keycloak's and writes the mapping here.
+What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's own organisation invites (`docs/designs/invites.md` in set-piece-project). The invite's states were met in Keycloak 26.8.2, but for a name that is too long. The admin's reset email wasn't: 3.9 settles how it is sent.
 
 | State | When | What the person sees |
 |---|---|---|
-| Invite email | An invite is sent, or sent again | `invited.email.subject`, `invited.email.body` |
-| Choose a password | The link in the email | The New password page, with `invited.password` in place of `resetPasswordMessage`, which speaks of an old password they don't have |
-| Joined | They chose a password in the browser they carry on in | No page: they land on the app's Home |
-| Joined, elsewhere | Keycloak can't carry on into the app | `invited.done.title`, `invited.done.body`, `backToApplication` |
-| Link no longer works | It ran out, was used, was cancelled or was replaced by a newer one | `errorTitle`, `invited.expired`, `backToApplication` |
-| Reset email from an admin | An admin sent a password reset | `admin-reset.email.subject`, `admin-reset.email.body` |
+| Invite email | An invite is sent, or sent again | `orgInviteSubject`, `orgInviteBody` |
+| Join form | The link in the email | `organization.member.register.title`, then email (already filled in), password twice, first name and last name, `doRegister`, `backToLogin`. The account is made only now. The theme's copy of the form sends the email as the username and hides that field, and labels the second password `invited.passwordConfirm`: Keycloak's label there is "New password again", which is for the New password page |
+| Join form | Refused | Next to the field: `error-user-attribute-required` for an empty name, `error-person-name-invalid-character` or `error-invalid-length-too-long` for a name that can't be used, `missingPasswordMessage`, `invalidPasswordMinLengthMessage` or `invalidPasswordNotUsernameMessage` as on the New password page, or `invalidPasswordConfirmMessage` |
+| Join form | Signed in as someone else in this browser. Found only after the form is sent | `errorTitle`, `differentUserAuthenticated`, `backToApplication` |
+| Joined | The form was accepted | No page: they are signed in and land on the app's Home |
+| Link no longer works | It was used, was cancelled or was replaced by a newer one | `expiredActionMessage` as the heading, then `staleInviteOrgLink` |
+| Link no longer works | It ran out | `errorTitle`, then `expiredActionTokenNoSessionMessage` or `expiredActionMessage` |
+| Reset email from an admin | An admin sent a password reset | `admin-reset.email.subject`, `admin-reset.email.body`. The keys are names for the meaning: 3.9 maps them to the email it uses |
 
-If Keycloak uses one message for every link that no longer works, `link.expired.any` takes the place of `invited.expired` and of the three approved `expiredAction…` messages in `design/sign-in-pages.md`, which tell an invited person to reset a password they never had. That changes approved words, so it is Harry's to approve.
+A dead reset link and a dead invite link share `expiredActionMessage` and `expiredActionTokenNoSessionMessage`. The approved words for both, in `design/sign-in-pages.md`, tell the reader to choose "Forgotten your password?", which an invited person can't use because they have no account yet. `link.expired.any` replaces both. That changes approved words, so it is Harry's to approve; until then those two keep the approved words.
 
 ## Words for People and Invite
 
-Built by 3.8, with "Who can open it".
+Built by 3.8, with "Who can open it". The `ask.*`, `change.*` and `email.failed.*` words are used on the person page too.
 
 | Key | Text |
 |---|---|
@@ -230,7 +234,7 @@ Built by 3.8, with "Who can open it".
 | `ask.retry` | Try again |
 | `invite.open` | Invite someone |
 | `invite.heading` | Invite someone |
-| `invite.body` | We'll email them a link to choose a password and sign in. |
+| `invite.body` | We'll email them a link to set up their account. |
 | `invite.first` | First name |
 | `invite.last` | Last name |
 | `invite.email` | Email |
@@ -245,17 +249,35 @@ Built by 3.8, with "Who can open it".
 | `invite.done` | Invite sent to {email}. |
 | `invite.done.body` | If it doesn't arrive in a few minutes, ask them to check their spam folder. |
 | `invite.unsent.title` | The invite email didn't go |
-| `invite.unsent.body` | {person} is in the list as Invited, but has no link yet. |
+| `invite.unsent.body` | Nobody was invited. What you typed is kept, so you can try again in a few minutes. |
 | `invite.exists.title` | {email} is already in your organisation |
 | `invite.exists.body` | They have an active account, so they don't need an invite. |
 | `invite.already.title` | {email} is already invited |
-| `invite.already.body` | Open their page to send the invite again. |
+| `invite.already.body` | Find them in the list to send the invite again. |
 | `invite.deactivated.title` | {email} belongs to someone who was deactivated |
 | `invite.deactivated.body` | Open their page to reactivate them. They keep the account they had. |
 | `invite.taken.title` | {email} can't be invited |
 | `invite.taken.body` | Check the address, or use a different one. |
 | `invite.unsure` | We can't tell whether the invite went. Try again: they won't be added twice. |
 | `invite.view` | Open their page |
+| `ask.keep` | Go back |
+| `ask.busy` | Saving |
+| `change.failed.title` | That didn't finish |
+| `change.failed.body` | Part of it may have happened. Try again to finish it: doing it twice does no harm. |
+| `email.failed.title` | The email didn't go |
+| `email.failed.body` | Nothing was sent to {email}. Try again in a few minutes. |
+| `email.failed.resend` | The last invite they were sent hasn't changed. |
+| `resend.submit` | Send the invite again |
+| `resend.label` | Send {person}'s invite again |
+| `resend.done` | New invite sent to {email}. The old link no longer works. |
+| `cancel.open` | Cancel the invite |
+| `cancel.label` | Cancel {person}'s invite |
+| `cancel.ask` | Cancel {person}'s invite? |
+| `cancel.body` | Their link stops working and they are taken off the list of people. You can invite them again later. |
+| `cancel.submit` | Cancel the invite |
+| `cancel.done` | {person}'s invite is cancelled. |
+| `invite.gone.title` | {person}'s invite has changed |
+| `invite.gone.body` | They may have joined, or the invite may have been cancelled or sent again. The list shows how things are now. |
 
 `action.to-list` is in `design/screens.md`. `{query}` is what was typed, trimmed.
 
@@ -270,25 +292,9 @@ Built by 3.9.
 | `person.status` | Status |
 | `person.back` | Back to people |
 | `person.gone.title` | This person isn't here |
-| `person.gone.body` | Their invite may have been cancelled, or the link may be wrong. |
-| `ask.keep` | Go back |
-| `ask.busy` | Saving |
-| `change.failed.title` | That didn't finish |
-| `change.failed.body` | Part of it may have happened. Try again to finish it: doing it twice does no harm. |
-| `email.failed.title` | The email didn't go |
-| `email.failed.body` | Nothing was sent to {email}. Try again in a few minutes. |
-| `email.failed.resend` | Their old link may have stopped working. |
+| `person.gone.body` | The link may be wrong. Look for them in the list of people. |
 | `last-admin.title` | Your organisation needs an admin |
 | `last-admin.note` | This is the only admin. Make someone else an admin before you remove or deactivate this one. |
-| `joined.title` | {person} has already joined |
-| `joined.body` | They have used their invite, so it can't be sent again or cancelled. |
-| `resend.submit` | Send the invite again |
-| `resend.done` | New invite sent to {email}. The old link no longer works. |
-| `cancel.open` | Cancel the invite |
-| `cancel.ask` | Cancel {person}'s invite? |
-| `cancel.body` | Their link stops working and they are taken off the list of people. You can invite them again later. |
-| `cancel.submit` | Cancel the invite |
-| `cancel.done` | {person}'s invite is cancelled. |
 | `reset.open` | Send a password reset |
 | `reset.ask` | Email {person} a link to choose a new password? |
 | `reset.body` | It goes to {email}. Their old password works until they choose a new one. |
@@ -413,16 +419,21 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 
 ## Words for the invited person and the admin's reset email
 
-`{organisation}` is the organisation's name, `{link}` the link and `{time}` how long it lasts, such as "12 hours". An empty line starts a new paragraph, written `\n\n`. The HTML version has the same words, with the link on the words "Choose a password" or "Choose a new password", as `passwordResetBodyHtml` does.
+The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `link.expired.any`. In `orgInviteBody`, `{0}` is the link, `{3}` the organisation and `{4}` how long the link lasts, such as "7 days". `orgInviteBodyPersonalized`, which Keycloak uses when it has both names, takes the same words. In the reset email, `{organisation}`, `{link}` and `{time}` are the same three. `\n` is a line break. The HTML versions have the same words, with the link on "Set up your account" or "Choose a new password", as `passwordResetBodyHtml` does. Keycloak's words stay for `email`, `firstName`, `lastName` and `requiredFields`.
 
 | Key | Text |
 |---|---|
-| `invited.email.subject` | You're invited to Setpiece |
-| `invited.email.body` | You've been invited to join {organisation} on Setpiece. Open this link to choose a password and sign in:\n\n{link}\n\nThe link works once, and for {time}. If it runs out, ask the person who invited you for a new one.\n\nIf you weren't expecting this, ignore this email. |
-| `invited.password` | Choose a password to finish setting up your account. |
-| `invited.done.title` | Your account is ready |
-| `invited.done.body` | Go to Setpiece and sign in with your email and new password. |
-| `invited.expired` | This invite no longer works. If you have already chosen a password, open Setpiece and sign in. If not, ask the person who invited you for a new invite. |
+| `orgInviteSubject` | You're invited to Setpiece |
+| `orgInviteBody` | You've been invited to join {3} on Setpiece. Open this link to set up your account:\n\n{0}\n\nThe link works once, and for {4}. If it runs out, ask the person who invited you for a new one.\n\nIf you weren't expecting this, ignore this email. |
+| `organization.member.register.title` | Set up your Setpiece account |
+| `doRegister` | Create account |
+| `invited.passwordConfirm` | Password again |
+| `invalidPasswordConfirmMessage` | The two passwords don't match. |
+| `error-user-attribute-required` | Fill this in. |
+| `error-person-name-invalid-character` | Leave out symbols that aren't part of a name. |
+| `error-invalid-length-too-long` | Use {2} characters or fewer. |
+| `differentUserAuthenticated` | You are signed in as {0}. Open Setpiece and sign out, then open your link again. |
+| `staleInviteOrgLink` | If you have already joined, open Setpiece and sign in. |
 | `link.expired.any` | This link has expired or has already been used. If it was an invite, ask the person who invited you for a new one. If it was for a new password, choose "Forgotten your password?" when you sign in. |
 | `admin-reset.email.subject` | Choose a new Setpiece password |
 | `admin-reset.email.body` | An admin at {organisation} has sent you a link to choose a new password for Setpiece:\n\n{link}\n\nThe link works once, and for {time}. Your old password works until you choose a new one.\n\nIf you weren't expecting this, ask an admin before you use it. |
@@ -431,11 +442,11 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 
 | Build | What must be true |
 |---|---|
-| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 to I8, so `invite.view` works. Its own code on send again and cancel for an invite already used (D11), and on send again for an email the mail server didn't take (D10). A cancelled invite leaves the list, and its email can be invited again. The invited person can sign in with their email. "Forgotten your password?" must not let someone in on a cancelled or expired invite |
+| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
 | 3.5 | Its own code for the only admin (D8). Deactivating signs the person out for good within about a minute: if the measured time is different, change `deactivate.body` and `deactivate.done`. Whether a deactivated admin stays an admin is 3.5's to settle: the words follow what the service says, on the page and in `reactivate.body.admin`. A deactivated admin never counts as the one admin left |
 | 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu` |
-| 3.4, 3.8, 3.11 | The lists of people and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
+| 3.4, 3.8, 3.11 | The lists of people, of invites and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
 | 3.9 | The reset is a link by email, never a password the admin sees or types. Its own code when the mail server didn't take it (D10) |
 | 3.10 | The helper passes Keycloak's `kc_action` on, and gives `kc_action_status` back to `/me` |
 | 3.11 | An answer for each item, so T7 to T10 can name them, also for an example with no link to its organisation: never a plain `forbidden` for that, which would show O2 to an admin. An item already moved to the same new owner answers as moved, so a repeat after a timeout isn't T9. A code each for T11 and T12. The old owner loses rename, share and delete; everyone else's access stays |
@@ -444,6 +455,7 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 
 - **A lost phone.** No screen in the plan clears an admin's two-step sign-in, and a password reset doesn't (3.6). Today only the operator can, in Keycloak. An organisation with one admin should have a second.
 - **An admin can still reach an item in two steps,** by transferring it to a colleague who shares it back (`docs/designs/org-admin.md` in set-piece-project). The record of the transfer shows it.
+- **Two refusals on the join form are fixed in Keycloak, in English:** "The invitation has expired or is no longer valid.", when the invite is cancelled or runs out while the form is open, and "Email does not match the invitation", when the person changes the email.
 - **An email that never arrives looks sent.** The app knows only that the mail server took it.
 
 ## Other files the builds change
@@ -451,4 +463,4 @@ Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own,
 - `design/site-map.md`: the routes and the menu item (3.8, 3.9), My profile (3.10), and "Search, admin and organisation setup" under "Not in the alpha" (3.8).
 - `design/screens.md`: Profile (3.10), and a line each for the new screens that points here (3.8, 3.9, 3.12).
 - `design/message-catalogue.md`: any new code gets its row or a line under "Codes left out" (3.8, 3.9, 3.12).
-- `design/sign-in-pages.md`: the three `expiredAction…` messages, if `link.expired.any` is used and Harry approves it (3.4).
+- `design/sign-in-pages.md`: `expiredActionMessage` and `expiredActionTokenNoSessionMessage` become `link.expired.any`, once Harry approves it (3.4).
