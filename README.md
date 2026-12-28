@@ -62,7 +62,7 @@ pnpm --filter e2e exec playwright install --with-deps chromium firefox   # --wit
 pnpm --filter e2e test   # needs ../set-piece-project beside this checkout; one worker: Kong rate-limits per client address
 ```
 
-The test that resets a forgotten password needs a mailbox, and is skipped without `MAILBOX_URL`. `.github/workflows/e2e.yml` shows how to start one before the stack. It changes the platform checkout's `compose.base.yaml` and `.env`, so use a checkout you can throw away.
+The tests that send email need a mailbox, and are skipped without `MAILBOX_URL`. The tests of Organisation settings need the platform started with `FIRST_ADMIN=test-dev`. `.github/workflows/e2e.yml` shows how to do both before the stack starts. The mailbox changes the platform checkout's `compose.base.yaml` and `.env`, so use a checkout you can throw away.
 
 ## Deploy on Coolify
 

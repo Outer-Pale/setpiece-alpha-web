@@ -62,6 +62,7 @@ What the person reads for every Problem code and state the stack can send, and w
 - `rate_limited` (edge-auth, 429): sent only on `POST /v1/service-tokens` (`services/edge-auth/src/service-token.ts:55`), which no Kong route serves, so it never reaches a browser. OP-417 renames it `too-many-requests`, which has a row.
 - `invalid-page-token` (chassis-http `dist/pagination.js:4`, 400): no `sample` route reads a page token. It would fall to `status:4xx`.
 - `invalid_tuple`, `service_unavailable`, `invalid_input` and `not_found` (chassis-testing `dist/fake-openfga.js:43`, `:46`, `:58`, `:97`): only in the test fake of OpenFGA. They never reach a browser. This is the `not_found` the spec's B7 mentions.
+- `already-invited`, `already-member`, `member-deactivated`, `email-unavailable` (409) and `email-not-sent` (503), from people's invite routes: the flow has words for each (`design/people-admin.md`, I5 to I9 and P9). The app never repeats these by itself.
 - `csrf`: R1's contract table (`research/R1-session-helper.md`) names a 403 `csrf` for a missing header; the review's interface contract says the helper sends 403 `forbidden` with detail `csrf-header` or `origin`. The helper (OP-430) follows the contract. If it sent `csrf`, the answer would fall to `status:4xx`, which fits, because a correct app always sends the header.
 - `detail` text of any Problem: never shown.
 

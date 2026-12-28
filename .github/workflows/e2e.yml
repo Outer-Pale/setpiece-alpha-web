@@ -40,6 +40,7 @@ jobs:
     env:
       KONG_PUBLISH_PORT: "8443"
       PUBLIC_URL: https://localhost:8443
+      FIRST_ADMIN: test-dev # Alice, for the People tests (plan 3.8)
       KONG_URL: https://localhost:8443
       SETPIECE_DIR: ${{ github.workspace }}/platform
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

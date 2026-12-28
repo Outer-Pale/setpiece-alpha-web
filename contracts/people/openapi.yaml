@@ -91,6 +91,228 @@ paths:
                 $ref: "#/components/schemas/Problem"
           description: Problem
       x-chassis-list: true
+  /v1/people/invites:
+    get:
+      operationId: getV1PeopleInvites
+      parameters:
+        - in: query
+          name: pageSize
+          required: false
+          schema:
+            default: 100
+            maximum: 500
+            minimum: 1
+            type: integer
+        - in: query
+          name: pageToken
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      properties:
+                        email:
+                          type: string
+                        expiresAt:
+                          format: date-time
+                          type: string
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        sentAt:
+                          format: date-time
+                          type: string
+                        status:
+                          anyOf:
+                            - const: invited
+                              type: string
+                            - const: expired
+                              type: string
+                      required:
+                        - id
+                        - status
+                        - sentAt
+                        - expiresAt
+                        - email
+                      type: object
+                    type: array
+                  nextPageToken:
+                    type: string
+                required:
+                  - items
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+      x-chassis-list: true
+    post:
+      operationId: postV1PeopleInvites
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                email:
+                  maxLength: 255
+                  pattern: ^\s*[^\s@]+@[^\s@]+\s*$
+                  type: string
+                firstName:
+                  maxLength: 255
+                  pattern: ^(?=.*\S)[^<>&"$%!#?§;*~/\\|^=\[\]{}()\u0000-\u001f\u007f]*$
+                  type: string
+                lastName:
+                  maxLength: 255
+                  pattern: ^(?=.*\S)[^<>&"$%!#?§;*~/\\|^=\[\]{}()\u0000-\u001f\u007f]*$
+                  type: string
+              required:
+                - email
+                - firstName
+                - lastName
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                properties:
+                  expiresAt:
+                    format: date-time
+                    type: string
+                  id:
+                    type: string
+                  sentAt:
+                    format: date-time
+                    type: string
+                  status:
+                    anyOf:
+                      - const: invited
+                        type: string
+                      - const: expired
+                        type: string
+                required:
+                  - id
+                  - status
+                  - sentAt
+                  - expiresAt
+                type: object
+          description: Response 201
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+  /v1/people/invites/{id}:
+    delete:
+      operationId: deleteV1PeopleInvitesById
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  id:
+                    type: string
+                required:
+                  - id
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+  /v1/people/invites/{id}/resend:
+    post:
+      operationId: postV1PeopleInvitesByIdResend
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties: {}
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  expiresAt:
+                    format: date-time
+                    type: string
+                  id:
+                    type: string
+                  sentAt:
+                    format: date-time
+                    type: string
+                  status:
+                    anyOf:
+                      - const: invited
+                        type: string
+                      - const: expired
+                        type: string
+                required:
+                  - id
+                  - status
+                  - sentAt
+                  - expiresAt
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+  /v1/people/me:
+    get:
+      operationId: getV1PeopleMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  admin:
+                    type: boolean
+                required:
+                  - admin
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
   /v1/people/{id}/active:
     get:
       operationId: getV1PeopleByIdActive

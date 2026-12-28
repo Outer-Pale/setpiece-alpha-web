@@ -302,6 +302,53 @@ paths:
                 $ref: "#/components/schemas/Problem"
           description: Problem
       x-chassis-list: true
+  /v1/examples/{id}/transfer:
+    post:
+      operationId: postV1ExamplesByIdTransfer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                from:
+                  pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                  type: string
+                to:
+                  pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                  type: string
+              required:
+                - from
+                - to
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  id:
+                    type: string
+                  version:
+                    type: number
+                required:
+                  - id
+                  - version
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
   /v1/examples/{id}/viewers:
     post:
       operationId: postV1ExamplesByIdViewers
@@ -388,3 +435,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Problem
+  /v1/owners/{person}/examples:
+    get:
+      operationId: getV1OwnersByPersonExamples
+      parameters:
+        - in: path
+          name: person
+          required: true
+          schema:
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            type: string
+        - in: query
+          name: pageSize
+          required: false
+          schema:
+            default: 500
+            maximum: 500
+            minimum: 1
+            type: integer
+        - in: query
+          name: pageToken
+          required: false
+          schema:
+            maxLength: 4096
+            minLength: 1
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  items:
+                    items:
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        type:
+                          const: example
+                          type: string
+                        version:
+                          type: number
+                      required:
+                        - id
+                        - type
+                        - name
+                        - version
+                      type: object
+                    type: array
+                  nextPageToken:
+                    type: string
+                required:
+                  - items
+                type: object
+          description: Response 200
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Problem
+      x-chassis-list: true
