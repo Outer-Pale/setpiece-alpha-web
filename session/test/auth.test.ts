@@ -523,6 +523,16 @@ test("change password ends the session it started from, whose Strict cookie does
   expect(await me(cookieValue(back, SESSION_COOKIE))).toBe(200);
 });
 
+test("two-step sign-in: only two_step=1 asks Keycloak for the second step, and for a new sign-in", async () => {
+  const asked = async (query: string) => {
+    const { headers } = await app.inject({ method: "GET", url: `/auth/login?return_to=/organisation/people%23two-step${query}` });
+    const { searchParams } = new URL(String(headers.location));
+    return [searchParams.get("acr_values"), searchParams.get("prompt")];
+  };
+  expect(await asked("&two_step=1")).toEqual(["2", "login"]);
+  for (const other of ["", "&two_step=0", "&two_step=1&two_step=1", "&acr_values=2&prompt=none"]) expect(await asked(other), other).toEqual([null, null]);
+});
+
 test("any other kc_action is a plain sign-in, and its status is not passed on", async () => {
   for (const name of ["delete_account", "update_password", "UPDATE_PASSWORD&kc_action=delete_account"]) {
     const { asked, back } = await changePassword(name, "success");

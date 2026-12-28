@@ -238,6 +238,48 @@ test("O2: an admin removed while the page is open meets it on the next change", 
   expect(document.activeElement!.contains(heading) || heading.contains(document.activeElement)).toBe(true);
 });
 
+test("O3: an admin without two-step sign-in is sent to sign in for it and back here, and the menu item stays", async () => {
+  history.replaceState(null, "", "/organisation/people?a=1");
+  document.head.innerHTML = '<meta name="support-contact" content="Sam">';
+  once("invites", () => problem(403, "two-step-needed"));
+  open(true);
+  const heading = await screen.findByRole("heading", { level: 1, name: w["two-step.title"] });
+  expect(screen.getByRole("alert").contains(heading)).toBe(true);
+  expect(screen.getByText(w["two-step.body"])).toBeTruthy();
+  expect(screen.queryByText(fill(words["contact.help"], { contact: "Sam" }))).toBeNull();
+  expect(screen.queryByRole("button", { name: w["invite.open"] })).toBeNull();
+  expect(calls("invites")).toHaveLength(1);
+  expect(navigation.assign).not.toHaveBeenCalled();
+  press(w["two-step.submit"]);
+  const to = new URL(vi.mocked(navigation.assign).mock.calls[0]![0], location.origin);
+  expect([to.pathname, Object.fromEntries(to.searchParams)]).toEqual(["/auth/login", { return_to: "/organisation/people?a=1#two-step", two_step: "1" }]);
+  openMenu();
+  await screen.findByRole("menuitem", { name: w["org.menu"] });
+});
+
+test("O4: refused again straight after signing in for it, the page says so and waits to be asked", async () => {
+  history.replaceState(null, "", "/organisation/people#two-step");
+  document.head.innerHTML = '<meta name="support-contact" content="Sam">';
+  once("invites", () => problem(403, "two-step-needed"));
+  open();
+  await screen.findByRole("heading", { level: 1, name: w["two-step.stalled.title"] });
+  expect(screen.getByText(w["two-step.stalled.body"])).toBeTruthy();
+  expect(screen.getByText(fill(words["contact.help"], { contact: "Sam" }))).toBeTruthy();
+  expect(navigation.assign).not.toHaveBeenCalled();
+  press(w["two-step.submit"]);
+  expect(vi.mocked(navigation.assign).mock.calls[0]![0]).toContain("%23two-step&two_step=1");
+});
+
+test("O3: a change refused for want of two-step sign-in takes the page's place", async () => {
+  invites = [newInvite("Zoe", "Last", "zoe@example.test")];
+  open();
+  await row("Zoe Last");
+  once("resend", () => problem(403, "two-step-needed"));
+  press(fill(w["resend.label"], { person: "Zoe Last" }));
+  await screen.findByRole("heading", { level: 1, name: w["two-step.title"] });
+  expect(calls("resend")).toHaveLength(1);
+});
+
 test.each([
   ["an admin", () => json(200, { admin: true }), true],
   ["a member", () => json(200, { admin: false }), false],

@@ -33,6 +33,7 @@ One setting, `SUPPORT_CONTACT`: a line of plain text the operator types, such as
 | Sign in, password | Refused | Wrong or empty password, unknown username, or an account locked after repeated wrong passwords | `invalidUserMessage` next to the field, the same words for all four, so the page doesn't say which it was |
 | Forgotten password | Default | `doForgotPassword` | `emailForgotTitle`, `emailInstruction`, `usernameOrEmail`, `doSubmit`, `backToLogin` |
 | Forgotten password | Empty | Sent with no username | `missingUsernameMessage` next to the field |
+| Code | From the email | The link in the email, for someone with two-step sign-in, before the new password (plan 3.6). Its words are in `design/people-admin.md`, "Words for two-step sign-in" | `loginAccountTitle`, `loginOtpOneTime`, `doLogIn` |
 | New password | From the email | The link in the email | `updatePasswordTitle`, `resetPasswordMessage`, two password fields, `logoutOtherSessions`, `doSubmit` |
 | New password | First sign-in | Signed in with a temporary password | As above, with `updatePasswordMessage` |
 | New password | Refused | Empty, too short, the same as the username, or the two don't match | `missingPasswordMessage`, `invalidPasswordMinLengthMessage`, `invalidPasswordNotUsernameMessage` or `notMatchPasswordMessage` |

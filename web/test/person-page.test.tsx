@@ -350,6 +350,15 @@ test("O2: a member who typed the address is refused, once", async () => {
   expect(calls(read(BOB.id))).toHaveLength(1);
 });
 
+test("O3: an admin without two-step sign-in is sent to sign in for it, and back to this person", async () => {
+  history.replaceState(null, "", `/organisation/people/${BOB.id}`);
+  instead[read(BOB.id)] = [() => problem(403, "two-step-needed")];
+  show(BOB.id);
+  await screen.findByRole("heading", { level: 1, name: w["two-step.title"] });
+  press(w["two-step.submit"]);
+  expect(navigation.assign).toHaveBeenCalledWith(`/auth/login?${new URLSearchParams({ return_to: `/organisation/people/${BOB.id}#two-step`, two_step: "1" })}`);
+});
+
 test("an admin who stops being one meets O2 with no other message, and the menu item goes", async () => {
   people = [ALICE, { ...BOB, admin: true }];
   await open(ALICE.id, ALICE.name!, true);

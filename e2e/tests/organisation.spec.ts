@@ -5,6 +5,7 @@ import { newEmail } from "../fixtures/invites.ts";
 import { emailedLink, mailboxUrl } from "../fixtures/new-person.ts";
 import { expectAccessible } from "../fixtures/sign-in-words.ts";
 import { expect, test } from "../fixtures/test.ts";
+import { useTwoSteps } from "../fixtures/two-step.ts";
 
 // People and access plan, 3.8: an admin invites people from Organisation settings, and nobody else can open it. Alice is
 // the admin, because the stack starts with FIRST_ADMIN=test-dev (e2e.yml).
@@ -21,6 +22,7 @@ test("[3.8] an admin invites two people and sees both as Invited, then sends one
   test.skip(!mailboxUrl, "needs a mailbox (MAILBOX_URL, see e2e.yml)");
   test.setTimeout(180_000);
   const page = await personPage("alice");
+  await useTwoSteps(page, "alice");
   // `people` makes the first admin once Keycloak answers it, which can be a minute or two after the stack is up.
   await expect(async () => {
     await page.goto("/");
