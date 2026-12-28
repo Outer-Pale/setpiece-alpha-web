@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { passwordWords } from "../../web/src/messages/password-words.ts";
+import { submit } from "../fixtures/keycloak.ts";
 import { emailedLink, mailboxUrl, newPerson } from "../fixtures/new-person.ts";
 import { expectAccessible, word } from "../fixtures/sign-in-words.ts";
 import { expect, test } from "../fixtures/test.ts";
@@ -8,14 +9,6 @@ import { expect, test } from "../fixtures/test.ts";
 // People and access plan, 1.5: a new person's password is temporary, and a forgotten one is reset by email. Each
 // test makes its own person, because both change a password. Fields and forms are found by Keycloak's ids; the
 // words are design/sign-in-pages.md's, as in sign-in-pages.spec.ts.
-
-/** Submits Keycloak's form by its field, without the click Firefox can drop (see submitUsername, OP-462). */
-async function submit(page: Page, fields: Record<string, string>): Promise<void> {
-  for (const [id, value] of Object.entries(fields)) await page.locator(`#${id}`).fill(value);
-  await page
-    .locator(`form:has(#${Object.keys(fields)[0]})`)
-    .evaluate((form: HTMLFormElement) => form.requestSubmit(form.querySelector<HTMLElement>("[type=submit]")));
-}
 
 async function expectSignedIn(page: Page): Promise<void> {
   await page.waitForURL("/examples");
