@@ -58,7 +58,7 @@ The heading is `org.heading`, with `people.heading` under it and the button `inv
 | P8 | Sent again, or cancelled | It worked | Above the list: `resend.done` or `cancel.done`. While it is in flight, `ask.busy` on the button, which can't fire again | Carry on |
 | P9 | Email not sent | An invite was sent again, and the mail server didn't take it or no email is set up. The invite they had is as it was | Above the list: `email.failed.title`, `email.failed.body`, `email.failed.resend`, and the contact line when a contact is set | `ask.retry` |
 | P10 | Not finished | Any other failure or a timeout, on send again or cancel | Above the list: `change.failed.title`, `change.failed.body`, and the contact line when a contact is set | `ask.retry` |
-| P11 | No longer open | 404 on send again or cancel: the invite was used, cancelled or sent again since the list loaded | Above the list: `invite.gone.title`, `invite.gone.body` | Carry on |
+| P11 | Changed | 404 on send again or cancel: the invite was used, cancelled or sent again since the list loaded, which includes this admin's own earlier try that timed out but went through (P10) | Above the list: `invite.gone.title`, `invite.gone.body` | Carry on |
 
 | Status | When | What it says |
 |---|---|---|
@@ -69,7 +69,7 @@ The heading is `org.heading`, with `people.heading` under it and the button `inv
 
 ## Invite
 
-A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.submit`. All three are needed: People and the invite email use the name until the person joins, when they type their own. The dialog stays open after an invite, for the next one.
+A dialog with `invite.first`, `invite.last` and `invite.email`, sent by `invite.submit`. All three are needed: People shows the name until the person joins, when they type their own. The dialog stays open after an invite, for the next one.
 
 | Id | State | When | What the person sees | What they can do |
 |---|---|---|---|---|
@@ -185,7 +185,7 @@ What an admin meets on Keycloak's pages. Read off Keycloak 26.8.2 running the pl
 
 ## The invited person
 
-What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's own organisation invites (`docs/designs/invites.md` in set-piece-project). Every state below was met in Keycloak 26.8.2, but for a name that is too long.
+What someone sees from the email to the app. Plan 3.3 proved the way: Keycloak's own organisation invites (`docs/designs/invites.md` in set-piece-project). The invite's states were met in Keycloak 26.8.2, but for a name that is too long. The admin's reset email wasn't: 3.9 settles how it is sent.
 
 | State | When | What the person sees |
 |---|---|---|
@@ -234,7 +234,7 @@ Built by 3.8, with "Who can open it". The `ask.*`, `change.*` and `email.failed.
 | `ask.retry` | Try again |
 | `invite.open` | Invite someone |
 | `invite.heading` | Invite someone |
-| `invite.body` | We'll email them a link to choose a password and sign in. |
+| `invite.body` | We'll email them a link to set up their account. |
 | `invite.first` | First name |
 | `invite.last` | Last name |
 | `invite.email` | Email |
@@ -276,8 +276,8 @@ Built by 3.8, with "Who can open it". The `ask.*`, `change.*` and `email.failed.
 | `cancel.body` | Their link stops working and they are taken off the list of people. You can invite them again later. |
 | `cancel.submit` | Cancel the invite |
 | `cancel.done` | {person}'s invite is cancelled. |
-| `invite.gone.title` | {person}'s invite isn't open any more |
-| `invite.gone.body` | They may have joined, or another admin may have cancelled it or sent it again. The list shows how things are now. |
+| `invite.gone.title` | {person}'s invite has changed |
+| `invite.gone.body` | They may have joined, or the invite may have been cancelled or sent again. The list shows how things are now. |
 
 `action.to-list` is in `design/screens.md`. `{query}` is what was typed, trimmed.
 
@@ -442,7 +442,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 
 | Build | What must be true |
 |---|---|
-| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. The invited person can sign in with their email |
+| 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
 | 3.5 | Its own code for the only admin (D8). Deactivating signs the person out for good within about a minute: if the measured time is different, change `deactivate.body` and `deactivate.done`. Whether a deactivated admin stays an admin is 3.5's to settle: the words follow what the service says, on the page and in `reactivate.body.admin`. A deactivated admin never counts as the one admin left |
 | 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu` |
