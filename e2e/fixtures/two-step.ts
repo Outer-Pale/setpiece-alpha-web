@@ -62,7 +62,7 @@ function takeAppAway(who: Person): void {
     `
 user=$($kc get users -r setpiece -q username="$WHO" -q exact=true --fields id --format csv --noquotes)
 app=$($kc get "users/$user/credentials" -r setpiece --fields type,id --format csv --noquotes | sed -n 's/^otp,//p')
-$kc delete "users/$user/credentials/$app" -r setpiece`,
+[ -z "$app" ] || $kc delete "users/$user/credentials/$app" -r setpiece`,
     { WHO: people[who] },
   );
 }
