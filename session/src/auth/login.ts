@@ -3,8 +3,11 @@ import type { FastifyInstance } from "fastify";
 import type { RouteContext } from "../routes.ts";
 import { readCookie, SESSION_COOKIE, setSignInCookie, signInStates } from "./cookie.ts";
 
-/** How long a sign-in may take between /auth/login and /auth/callback. */
-export const SIGN_IN_TTL_MS = 10 * 60_000;
+/**
+ * How long a sign-in may take between /auth/login and /auth/callback: as long as Keycloak keeps its pages, because setting
+ * up two-step sign-in can mean finding a phone and installing an app first (plan 3.6).
+ */
+export const SIGN_IN_TTL_MS = 30 * 60_000;
 /** At most this many sign-ins in flight; the oldest is dropped first, so /auth/login can't grow memory without end. */
 const MAX_PENDING = 10_000;
 
@@ -67,8 +70,9 @@ export function safeReturnTo(value: unknown, origin: string): string {
 }
 
 /**
- * GET /auth/login?return_to=<path>[&kc_action=UPDATE_PASSWORD]: starts the code flow with PKCE S256, state and nonce.
- * With kc_action, Keycloak shows that page before it sends the browser back.
+ * GET /auth/login?return_to=<path>[&kc_action=UPDATE_PASSWORD][&two_step=1]: starts the code flow with PKCE S256, state
+ * and nonce. With kc_action, Keycloak shows that page before it sends the browser back. With two_step, it asks for the
+ * password and a code again, or for an app to be set up, even while its own session lives (plan 3.6).
  */
 export function loginRoute(app: FastifyInstance, context: RouteContext, pending: PendingSignIns): void {
   const { publicUrl, origin, clientId } = context.settings;
@@ -91,6 +95,7 @@ export function loginRoute(app: FastifyInstance, context: RouteContext, pending:
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
       ...(action.action === undefined ? {} : { kc_action: action.action }),
+      ...(asked.two_step === "1" ? { acr_values: "2", prompt: "login" } : {}),
     });
     // Keep the browser's other sign-ins in flight, so a second tab doesn't break the first (OP-455).
     setSignInCookie(reply, [state, ...signInStates(request)], SIGN_IN_TTL_MS / 1000);

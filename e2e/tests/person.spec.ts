@@ -8,6 +8,7 @@ import { submit } from "../fixtures/keycloak.ts";
 import { emailedLink, mailboxUrl, newPerson } from "../fixtures/new-person.ts";
 import { expectAccessible, word } from "../fixtures/sign-in-words.ts";
 import { expect, test } from "../fixtures/test.ts";
+import { scan, useTwoSteps } from "../fixtures/two-step.ts";
 
 // People and access plan, 3.9: an admin takes one person from invite to deactivated on the person page. Alice is the admin
 // (FIRST_ADMIN=test-dev, e2e.yml).
@@ -41,6 +42,7 @@ test("[3.9] an admin takes one person from invite to deactivated", async ({ pers
   test.skip(!mailboxUrl, "needs a mailbox (MAILBOX_URL, see e2e.yml)");
   test.setTimeout(240_000);
   const admin = await personPage("alice");
+  await useTwoSteps(admin, "alice");
   await openPeople(admin);
 
   // Invited: in the list, with no page to open yet.
@@ -120,6 +122,7 @@ test("[3.9] an admin who deactivates themselves lands on Signed out, and Alice i
   test.setTimeout(180_000);
   const { username, email, password } = newPerson({ temporary: false });
   const alice = await personPage("alice");
+  await useTwoSteps(alice, "alice");
   await openPeople(alice);
   // Every person these tests make is New Person, so the heading has the email too.
   await alice.getByRole("listitem").filter({ hasText: email }).getByRole("link").click();
@@ -133,8 +136,15 @@ test("[3.9] an admin who deactivates themselves lands on Signed out, and Alice i
   await submit(page, { username });
   await submit(page, { password });
   await page.waitForURL("/organisation/people");
-  // The role can take a moment to work.
-  await openPeople(page);
+  // The role can take a moment to work. A new admin then sets up two-step sign-in first (plan 3.6).
+  const setUp = page.getByRole("button", { name: w["two-step.submit"] });
+  await expect(async () => {
+    await page.goto("/organisation/people");
+    await expect(setUp).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+  await setUp.click();
+  await submit(page, { password });
+  await submit(page, { totp: await (await scan(page)).code() });
   await page.getByRole("listitem").filter({ hasText: email }).getByRole("link").click();
   await expect(page.getByRole("button", { name: p["reset.open"] })).toHaveCount(0);
   await change(page, p["deactivate.open"], p["deactivate.ask.self"], p["deactivate.submit"]);

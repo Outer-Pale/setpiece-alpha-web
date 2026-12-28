@@ -55,7 +55,7 @@ Every shell page shows:
 
 ## Sign-in and return
 
-- Any shell route, with its search string, is a valid return target. After a lapsed session (A8) or a signed-out visit (AF-01) the person comes back to the same page, with typed input kept where the form saved a draft.
+- Any shell route, with its search string and hash, is a valid return target. After a lapsed session (A8) or a signed-out visit (AF-01) the person comes back to the same page, with typed input kept where the form saved a draft.
 - `/signed-out` offers "Sign in again", which signs in and goes to `/`.
 - A sign-in that fails at the callback is a small page served by the helper, not the app (review X-6). See screens.md, Signed out.
 

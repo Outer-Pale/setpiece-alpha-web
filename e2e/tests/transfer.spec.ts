@@ -7,6 +7,7 @@ import { submit } from "../fixtures/keycloak.ts";
 import { newPerson } from "../fixtures/new-person.ts";
 import { expectAccessible } from "../fixtures/sign-in-words.ts";
 import { expect, test } from "../fixtures/test.ts";
+import { useTwoSteps } from "../fixtures/two-step.ts";
 
 // People and access plan, 3.12: a leaver's three items move to a colleague in one action, and a partial failure names what is
 // left. Alice is the admin (FIRST_ADMIN=test-dev, e2e.yml).
@@ -38,6 +39,7 @@ test("[3.12] a leaver's three items move in one action, and a partial failure na
 
   const bob = await api("bob");
   const admin = await personPage("alice");
+  await useTwoSteps(admin, "alice");
   // The first admin is made once Keycloak answers, which can be minutes after the stack is up.
   const row = admin.getByRole("listitem").filter({ hasText: leaver.email });
   await expect(async () => {

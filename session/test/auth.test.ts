@@ -339,7 +339,7 @@ test("the sign-in cookie keeps at most five recent states, drops the oldest and 
   const jar = tabs[5]!.signIn;
   expect(jar.split(".")).toEqual(tabs.slice(1).map((t) => t.state).reverse());
   const header = setCookies(tabs[5]!.res).find((c) => c.startsWith(`${SIGN_IN_COOKIE}=`)) ?? "";
-  expect(header).toMatch(/^__Host-Http-setpiece_signin=[^;]+; Max-Age=600; HttpOnly; Secure; SameSite=Lax; Path=\/$/);
+  expect(header).toMatch(/^__Host-Http-setpiece_signin=[^;]+; Max-Age=1800; HttpOnly; Secure; SameSite=Lax; Path=\/$/);
   // The oldest tab's state fell out of the cookie, so its callback is refused; a newer one still works.
   expectFailed(await callback(tabs[0]!.state, tabs[0]!.code, jar));
   expect((await callback(tabs[3]!.state, tabs[3]!.code, jar)).statusCode).toBe(302);
@@ -521,6 +521,16 @@ test("change password ends the session it started from, whose Strict cookie does
   const { back } = await changePassword("UPDATE_PASSWORD", "success", old);
   expect(await me(old)).toBe(401);
   expect(await me(cookieValue(back, SESSION_COOKIE))).toBe(200);
+});
+
+test("two-step sign-in: only two_step=1 asks Keycloak for the second step, and for a new sign-in", async () => {
+  const asked = async (query: string) => {
+    const { headers } = await app.inject({ method: "GET", url: `/auth/login?return_to=/organisation/people%23two-step${query}` });
+    const { searchParams } = new URL(String(headers.location));
+    return [searchParams.get("acr_values"), searchParams.get("prompt")];
+  };
+  expect(await asked("&two_step=1")).toEqual(["2", "login"]);
+  for (const other of ["", "&two_step=0", "&two_step=1&two_step=1", "&acr_values=2&prompt=none"]) expect(await asked(other), other).toEqual([null, null]);
 });
 
 test("any other kc_action is a plain sign-in, and its status is not passed on", async () => {

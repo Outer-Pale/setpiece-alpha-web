@@ -42,7 +42,7 @@ These apply to every page at `/organisation` and to every change made there.
 | O3 | Two-step needed | An admin whose session has no second step: they were made an admin after signing in, or haven't set it up. Its own code, so it is never O2 | `two-step.title`, `two-step.body` in place of the page | `two-step.submit`, which signs in again and comes back to this page |
 | O4 | Still refused | O3 again straight after `two-step.submit` | `two-step.stalled.title`, `two-step.stalled.body`, and the contact line when a contact is set. Never a loop | `two-step.submit` |
 
-O3 and O4 need the code that 3.6 gives a session with no second step, so 3.6 builds them; until then the app never meets them.
+The code is 403 `two-step-needed` (3.6). `two-step.submit` signs in through the helper with `two_step=1`, which makes Keycloak ask for the password again and then for the code, or show Set up two-step sign-in. It comes back to the same page with `#two-step` on its address, which is how O4 is told from O3: an admin who goes back from Keycloak's page without finishing sees again what they left, so O3 the first time.
 
 ## People
 
@@ -404,7 +404,7 @@ Built by 3.10, which also changes `me.heading` and `menu.profile` in `design/scr
 
 ## Words for two-step sign-in
 
-Built by 3.6 in set-piece-project's Keycloak theme. The keys are Keycloak's own, and `design/sign-in-pages.md`, "How to use the tables", says how to copy them. Keycloak's words stay for the app names, `loginTotpType`, `loginTotpAlgorithm`, `loginTotpDigits`, `loginTotpInterval` and `doCancel` ("Cancel"). `reauthenticate` is 3.10's, and shows to everyone.
+In set-piece-project's Keycloak theme (3.6). Once someone has set up an app, the code is asked for at every sign-in, and after opening the link in a reset email, before the new password. A lost phone needs the operator. The keys are Keycloak's own, and `design/sign-in-pages.md`, "How to use the tables", says how to copy them. Keycloak's words stay for the app names, `loginTotpType`, `loginTotpAlgorithm`, `loginTotpDigits`, `loginTotpInterval` and `doCancel` ("Cancel"). `reauthenticate` is 3.10's, and shows to everyone.
 
 | Key | Text |
 |---|---|
@@ -458,7 +458,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 |---|---|
 | 3.4 | An answer that tells I5, I6, I7, I8 and I9 apart, each with its own code, and gives the person's id for I6 and I8, so `invite.view` works. On send again, a code of its own when the mail server didn't take it (P9), and 404 on send again or cancel once the invite is used, cancelled or replaced (P11). A cancelled invite leaves the list, and its email can be invited again. One invite at a time for each email address, so that trying again while the first try is still running (I11) can't send two links of which only one works. The invited person can sign in with their email |
 | 3.5 | Built (`docs/designs/org-admin.md`, "Admins and accounts", in set-piece-project). The only admin is 409 `last-admin` (D8), and an email that wasn't taken is 503 `email-not-sent` (D10). Someone another admin has just deactivated is 409 `member-deactivated` on a reset or on Make admin, and no address is 409 `no-email` (both D11). Deactivating signs the person out for good, and what they have open worked for 64 seconds when measured (65 is the most), so "about a minute" stands. A deactivated admin stops being an admin, and isn't one when reactivated |
-| 3.6 | Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
+| 3.6 | Built (`docs/designs/org-admin.md`, "Two-step sign-in", in set-piece-project). Its own code for a session with no second step (O3), never a plain `forbidden`. Setting it up counts as having used it, so nobody meets O4 straight after. `two-step.submit` must make Keycloak ask for the second step: a plain sign-in returns at once while Keycloak's own session lives, which ends in O4 |
 | 3.8 | A way for the app to know the person is an admin, for `org.menu`: `GET /v1/people/me` (3.2). A platform without it answers 404, and the item is left out |
 | 3.4, 3.8, 3.11 | The lists of people, of invites and of what someone owns are complete, or say that more follow, so the app reads every page before P2, P3, D4, W2 or W3 shows. A list cut short with no word of it would leave a leaver's items behind |
 | 3.9 | The reset is a link by email, never a password the admin sees or types (3.5) |
@@ -467,7 +467,7 @@ The invite's keys are Keycloak's own, but for `invited.passwordConfirm` and `lin
 
 ## What words can't fix
 
-- **A lost phone.** No screen in the plan clears an admin's two-step sign-in, and a password reset doesn't (3.6). Today only the operator can, in Keycloak. An organisation with one admin should have a second.
+- **A lost phone.** No screen in the plan clears an admin's two-step sign-in, and a password reset doesn't (3.6). Today only the operator can, in Keycloak (`docs/coolify.md`, "A lost phone", in set-piece-project). An organisation with one admin should have a second.
 - **An admin can still reach an item in two steps,** by transferring it to a colleague who shares it back (`docs/designs/org-admin.md` in set-piece-project). The record of the transfer shows it.
 - **A refusal on the join form is fixed in Keycloak, in English:** "The invitation has expired or is no longer valid.", when the invite is cancelled or runs out while the form is open. Another, "Email does not match the invitation", can't be met by hand, because the email on the form can't be changed (3.4).
 - **An email that never arrives looks sent.** The app knows only that the mail server took it.

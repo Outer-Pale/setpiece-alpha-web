@@ -65,6 +65,7 @@ What the person reads for every Problem code and state the stack can send, and w
 - `already-invited`, `already-member`, `member-deactivated`, `email-unavailable` (409) and `email-not-sent` (503), from people's invite routes: the flow has words for each (`design/people-admin.md`, I5 to I9 and P9). The app never repeats these by itself.
 - `last-admin` and `no-email` (409), and again `member-deactivated` and `email-not-sent`, from people's member routes: the person page has words for each (`design/people-admin.md`, D8, D10 and D11). The app never repeats these by itself.
 - `new-owner-is-you` and `new-owner-not-active` (400), `not-the-owner` and `not-linked` (409), from sample's transfer route: the Transfer dialog has words for each (`design/people-admin.md`, T7 to T12). The app never repeats these by itself.
+- `two-step-needed` (403), from every admin route in people and sample (plan 3.6): the pages of Organisation settings have words for it (`design/people-admin.md`, O3 and O4). The app never repeats it by itself.
 - `csrf`: R1's contract table (`research/R1-session-helper.md`) names a 403 `csrf` for a missing header; the review's interface contract says the helper sends 403 `forbidden` with detail `csrf-header` or `origin`. The helper (OP-430) follows the contract. If it sent `csrf`, the answer would fall to `status:4xx`, which fits, because a correct app always sends the header.
 - `detail` text of any Problem: never shown.
 

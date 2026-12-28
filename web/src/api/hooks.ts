@@ -109,11 +109,21 @@ export const colleaguesQuery = () =>
     queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people", { params: { query }, signal }), { signal })),
   });
 
+/**
+ * Not again when the person comes back to the tab, once an admin route has refused them: the page would show itself for a
+ * moment, then the refusal again (plan 3.6). Opening the page again asks afresh.
+ */
+export const NOT_ONCE_FINAL = {
+  refetchOnWindowFocus: (query: { state: { error: ApiError | null } }) => !isFinal(query.state.error),
+  refetchOnReconnect: (query: { state: { error: ApiError | null } }) => !isFinal(query.state.error),
+};
+
 /** The organisation's unused invites, for its admins; anyone else is refused with `forbidden`. */
 export const invitesQuery = () =>
   queryOptions<Whole<Invite>, ApiError>({
     queryKey: ["invites"],
     queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people/invites", { params: { query }, signal }), { signal })),
+    ...NOT_ONCE_FINAL,
   });
 
 const memberKeys = {
@@ -127,12 +137,14 @@ export const membersQuery = () =>
   queryOptions<Whole<Member>, ApiError>({
     queryKey: memberKeys.list(),
     queryFn: ({ signal }) => readAll((query) => call(() => api.GET("/v1/people/members", { params: { query }, signal }), { signal })),
+    ...NOT_ONCE_FINAL,
   });
 
 export const memberQuery = (id: string) =>
   queryOptions<Member, ApiError>({
     queryKey: memberKeys.detail(id),
     queryFn: async ({ signal }) => (await call(() => api.GET("/v1/people/members/{id}", { params: { path: { id } }, signal }), { signal })).data,
+    ...NOT_ONCE_FINAL,
   });
 
 /** Whether the person is an admin, for the menu only. A platform without the route answers 404. */

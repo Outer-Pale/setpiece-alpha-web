@@ -12,10 +12,10 @@ import { useSignOutAndLeave } from "@/session/sign-out";
 import { PageHeading } from "@/shell/page-heading";
 import { Notice } from "./notice";
 import { Owned, useOwnership } from "./owned";
-import { InPlace, isForbidden, Refused } from "./refused";
+import { InPlace, isForbidden, isTwoStepNeeded, Refused, TwoStepNeeded } from "./refused";
 
 // One person of the organisation, for its admins (design/people-admin.md, "Person page"; the ids in the comments are its
-// states). Still to come: two-step sign-in (O3 and O4, plan 3.6).
+// states).
 
 /** Where each change's words are. */
 const WORDS = {
@@ -42,9 +42,11 @@ export function PersonPage({ id }: { id: string }) {
   const box = useRef<HTMLDivElement>(null);
 
   const stoppedBeingAdmin = self && change.status === "success" && change.input?.change === "remove-admin";
-  const refused = stoppedBeingAdmin || [member.error, members.error, change.error, owned.error, transfer.error].some(isForbidden);
+  const errors = [member.error, members.error, change.error, owned.error, transfer.error];
+  const refused = stoppedBeingAdmin || errors.some(isForbidden);
   useNotAdmin(refused);
   if (refused) return <Refused />;
+  if (errors.some(isTwoStepNeeded)) return <TwoStepNeeded />;
 
   const back = (
     <Link to="/organisation/people" className="self-start text-sm">

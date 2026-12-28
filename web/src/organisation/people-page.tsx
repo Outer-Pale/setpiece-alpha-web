@@ -10,11 +10,10 @@ import { fill } from "@/messages/words";
 import { PageHeading } from "@/shell/page-heading";
 import { InviteDialog, InviteSent, useInvite } from "./invite-dialog";
 import { Notice } from "./notice";
-import { isForbidden, Refused } from "./refused";
+import { isForbidden, isTwoStepNeeded, Refused, TwoStepNeeded } from "./refused";
 
 // Organisation settings, People (design/people-admin.md; the ids in the comments are its states): everyone in the
 // organisation and everyone invited, for its admins. Each admin route checks for itself; this page only shows the answer.
-// Still to come: two-step sign-in (O3 and O4, plan 3.6).
 
 /** Who a change to an invite was about. The list may have lost them by the time it ends. */
 type About = { change: "resend" | "cancel"; id: string; label: string; email: string };
@@ -28,9 +27,11 @@ export function PeoplePage() {
   const [about, setAbout] = useState<About | null>(null);
 
   // O2, from the list or from a change made after the person stopped being an admin.
-  const refused = [people.error, invites.error, invite.send.error, resend.error, cancel.error].some(isForbidden);
+  const errors = [people.error, invites.error, invite.send.error, resend.error, cancel.error];
+  const refused = errors.some(isForbidden);
   useNotAdmin(refused);
   if (refused) return <Refused />;
+  if (errors.some(isTwoStepNeeded)) return <TwoStepNeeded />;
 
   const busy = invite.send.isPending || resend.isPending || cancel.isPending;
   /** One message at a time: starting a change clears the others'. */
