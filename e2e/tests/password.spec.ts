@@ -79,7 +79,11 @@ test("[1.5] a forgotten password is reset from the emailed link, and only the ne
   await context.close();
 });
 
-test("[3.10] Change password on My profile opens Keycloak's page and comes back, cancelled or changed", async ({ page }) => {
+test("[3.10] Change password on My profile opens Keycloak's page and comes back, cancelled or changed", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   const { username, password } = newPerson({ temporary: false });
   const chosen = randomUUID();
   await page.goto("/me");
@@ -109,10 +113,12 @@ test("[3.10] Change password on My profile opens Keycloak's page and comes back,
   await expect(change).toBeVisible();
   await expect(page.getByText(passwordWords["password.done"])).toHaveCount(0);
 
-  // The new password is the one that signs in now.
-  await page.context().clearCookies();
-  await page.goto("/me");
-  await submit(page, { username });
-  await submit(page, { password: chosen });
-  await page.waitForURL("/me");
+  // The new password is the one that signs in now, in a browser that has never signed in.
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
+  const other = await context.newPage();
+  await other.goto("/examples");
+  await submit(other, { username });
+  await submit(other, { password: chosen });
+  await expectSignedIn(other);
+  await context.close();
 });
