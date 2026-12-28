@@ -7,6 +7,7 @@ import { passwordWords } from "../src/messages/password-words";
 import { peopleWords } from "../src/messages/people-words";
 import { personWords } from "../src/messages/person-words";
 import { shareWords } from "../src/messages/share-words";
+import { transferWords } from "../src/messages/transfer-words";
 import { words } from "../src/messages/words";
 
 // The app's copies of the design tables must equal them word for word
@@ -62,6 +63,12 @@ test("person-words.ts equals the words table for the person page in design/peopl
   const rows = table("people-admin.md", "Words for the person page").filter(([key]) => key !== "Key");
   expect(rows.length).toBeGreaterThan(5);
   expect(personWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
+});
+
+test("transfer-words.ts equals the words table for What they own and Transfer in design/people-admin.md", () => {
+  const rows = table("people-admin.md", "Words for What they own and Transfer").filter(([key]) => key !== "Key");
+  expect(rows.length).toBeGreaterThan(5);
+  expect(transferWords).toEqual(Object.fromEntries(rows.map(([key, text]) => [key!.replaceAll("`", ""), text])));
 });
 
 const problem = (status: number, code: string, retryable = false) =>

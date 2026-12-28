@@ -75,6 +75,7 @@ function service(method: string, url: URL): Response {
   // Kong's own answer for a path it has no route for.
   if (!hasMembers) return json(404, { message: "no Route matched with those values" });
   if (!people.find((one) => one.id === ALICE.id)!.admin) return problem(403, "forbidden");
+  if (path.startsWith("/api/v1/owners/")) return json(200, { items: [] });
   if (path === MEMBERS) {
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const next = from + pageSize;

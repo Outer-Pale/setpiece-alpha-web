@@ -50,6 +50,7 @@ function service(method: string, path: string): Response {
   if (path === "/auth/logout") return new Response(null, { status: 204 });
   if (path === "/api/v1/people/me") return json(200, { admin: true });
   if (!people.find((one) => one.id === ALICE.id)!.admin) return problem(403, "forbidden");
+  if (path.startsWith("/api/v1/owners/")) return json(200, { items: [] });
   if (path === MEMBERS) return json(200, { items: people });
   const [id, change] = path.slice(MEMBERS.length + 1).split("/");
   const at = people.findIndex((one) => one.id === id);

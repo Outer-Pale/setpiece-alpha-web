@@ -7,8 +7,18 @@ import { ApiError } from "./problem";
 // below; at most MAX_RETRIES times.
 export const MAX_RETRIES = 3;
 const NEVER = new Set([401, 403, 404, 412, 422, 428]);
-/** The people service's own refusals: the person decides what to do, and an email isn't tried again behind their back. */
-const NEVER_CODES = new Set(["already-invited", "already-member", "member-deactivated", "email-unavailable", "email-not-sent", "last-admin", "no-email"]);
+/** The people service's own refusals and the transfer route's: the person decides what to do, and an email isn't tried again behind their back. */
+const NEVER_CODES = new Set([
+  "already-invited",
+  "already-member",
+  "member-deactivated",
+  "email-unavailable",
+  "email-not-sent",
+  "last-admin",
+  "no-email",
+  "not-the-owner",
+  "not-linked",
+]);
 
 /** An answer that asking again cannot change: a 400 that says not retryable, or a status in NEVER. */
 export function isFinal(error: unknown): boolean {

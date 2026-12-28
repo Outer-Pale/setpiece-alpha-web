@@ -11,7 +11,7 @@ import { isFinal } from "./retry";
 // Query and mutation hooks for sample's routes and the people service's (AN-11: screens use only
 // these). The option factories are exported to src/api's tests; screens use the hooks.
 
-type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
+export type Json<T> = T extends { content: { "application/json": infer B } } ? B : never;
 type Body<T> = T extends { requestBody: { content: { "application/json": infer B } } } ? B : never;
 
 export type ExampleSummary = Json<paths["/v1/examples"]["get"]["responses"][200]>[number];
@@ -74,12 +74,13 @@ export type Whole<Item> = { items: Item[]; more: boolean };
 const PAGE_SIZE = 500;
 export const MAX_PAGES = 10;
 
-async function readAll<Item>(
+export async function readAll<Item>(
   read: (query: { pageSize: number; pageToken?: string }) => Promise<{ data: { items: Item[]; nextPageToken?: string } }>,
+  maxPages = MAX_PAGES,
 ): Promise<Whole<Item>> {
   const items: Item[] = [];
   let pageToken: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; page < maxPages; page++) {
     const { data } = await read({ pageSize: PAGE_SIZE, ...(pageToken !== undefined && { pageToken }) });
     items.push(...data.items);
     pageToken = data.nextPageToken;
